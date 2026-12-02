@@ -1,9 +1,14 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
+#include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace InventoryInjectorImproved
@@ -52,81 +57,283 @@ namespace InventoryInjectorImproved
 		std::size_t         _count{ 0 };
 	};
 
-	struct SpikeResult
+	enum class Bucket : std::uint8_t
 	{
-		double      baselineMs{ 0.0 };
-		double      spikeMs{ 0.0 };
-		double      peakMs{ 0.0 };
-		std::size_t peakIndex{ 0 };
+		Outside,
+		Message,
+		Advance,
+		Display,
 	};
 
-	/**
-	 * Peak-vs-baseline read of a frame-duration window. peak is the slowest frame;
-	 * baseline is the median of the remaining frames; spike is peak - baseline.
-	 * peakIndex marks the peak frame within the window so a caller can align a
-	 * per-frame side measurement to it (robust to the one-frame lag between a
-	 * rebuild and its measured duration, since the slow frame is always the peak).
-	 */
-	[[nodiscard]] inline SpikeResult ComputeSpike(std::span<const double> a_frames)
+	inline constexpr std::size_t kBucketCount = 4;
+
+	struct TimedCalls
 	{
-		if (a_frames.empty()) {
-			return {};
+		std::array<std::uint32_t, kBucketCount> count{};
+		std::array<double, kBucketCount>        ms{};
+
+		void Add(Bucket a_bucket, double a_ms)
+		{
+			const auto i = static_cast<std::size_t>(a_bucket);
+			count[i] += 1;
+			ms[i] += a_ms;
 		}
 
-		std::vector<double> rest(a_frames.begin(), a_frames.end());
-		const auto          peakIt = std::ranges::max_element(rest);
-		const auto          peakIndex = static_cast<std::size_t>(std::ranges::distance(rest.begin(), peakIt));
-		const double        peak = *peakIt;
-		rest.erase(peakIt);
-
-		double baseline = 0.0;
-		if (!rest.empty()) {
-			std::ranges::sort(rest);
-			const std::size_t mid = rest.size() / 2;
-			baseline = (rest.size() % 2 == 0) ? (rest[mid - 1] + rest[mid]) / 2.0 : rest[mid];
+		void Add(const TimedCalls& a_other)
+		{
+			for (std::size_t i = 0; i < kBucketCount; ++i) {
+				count[i] += a_other.count[i];
+				ms[i] += a_other.ms[i];
+			}
 		}
 
-		return { .baselineMs = baseline, .spikeMs = peak - baseline, .peakMs = peak, .peakIndex = peakIndex };
+		[[nodiscard]] std::uint32_t TotalCount() const
+		{
+			std::uint32_t total = 0;
+			for (const auto c : count) {
+				total += c;
+			}
+
+			return total;
+		}
+
+		[[nodiscard]] double TotalMs() const
+		{
+			double total = 0.0;
+			for (const auto m : ms) {
+				total += m;
+			}
+
+			return total;
+		}
+	};
+
+	class BucketClock
+	{
+	public:
+		static constexpr std::size_t kMaxDepth = 8;
+
+		void Enter(Bucket a_bucket, double a_nowMs)
+		{
+			if (_depth == kMaxDepth) {
+				++_overflow;
+
+				return;
+			}
+			CreditTop(a_nowMs);
+			_stack[_depth] = a_bucket;
+			++_depth;
+		}
+
+		void Exit(double a_nowMs) noexcept
+		{
+			if (_overflow > 0) {
+				--_overflow;
+
+				return;
+			}
+			if (_depth == 0) {
+				return;
+			}
+			CreditTop(a_nowMs);
+			--_depth;
+		}
+
+		[[nodiscard]] Bucket Current() const { return _depth == 0 ? Bucket::Outside : _stack[_depth - 1]; }
+
+		[[nodiscard]] std::array<double, kBucketCount> TakeTotals()
+		{
+			const auto out = _totals;
+			_totals = {};
+
+			return out;
+		}
+
+	private:
+		void CreditTop(double a_nowMs) noexcept
+		{
+			if (_depth > 0) {
+				_totals[static_cast<std::size_t>(_stack[_depth - 1])] += a_nowMs - _lastMs;
+			}
+			_lastMs = a_nowMs;
+		}
+
+		std::array<Bucket, kMaxDepth>    _stack{};
+		std::array<double, kBucketCount> _totals{};
+		std::size_t                      _depth{ 0 };
+		std::size_t                      _overflow{ 0 };
+		double                           _lastMs{ 0.0 };
+	};
+
+	struct FrameRecord
+	{
+		double                                  frameMs{ 0.0 };
+		std::array<double, kBucketCount>        bucketMs{};
+		TimedCalls                              invld;
+		TimedCalls                              plist;
+		double                                  plistI4Ms{ 0.0 };
+		std::array<std::uint32_t, kBucketCount> offThread{};
+
+		void Add(const FrameRecord& a_other)
+		{
+			frameMs += a_other.frameMs;
+			for (std::size_t i = 0; i < kBucketCount; ++i) {
+				bucketMs[i] += a_other.bucketMs[i];
+				offThread[i] += a_other.offThread[i];
+			}
+			invld.Add(a_other.invld);
+			plist.Add(a_other.plist);
+			plistI4Ms += a_other.plistI4Ms;
+		}
+	};
+
+	[[nodiscard]] inline double OutsideMs(const FrameRecord& a_frame)
+	{
+		const double inMenu = a_frame.bucketMs[static_cast<std::size_t>(Bucket::Message)] +
+		                      a_frame.bucketMs[static_cast<std::size_t>(Bucket::Advance)] +
+		                      a_frame.bucketMs[static_cast<std::size_t>(Bucket::Display)];
+
+		return (std::max)(0.0, a_frame.frameMs - inMenu);
 	}
 
-	struct SplitResult
+	struct BurstSummary
 	{
-		double nativeMs{ 0.0 };
-		double flashMs{ 0.0 };
+		std::string           menu;
+		std::uint32_t         count{ 0 };
+		std::uint32_t         refreshes{ 0 };
+		std::uint32_t         frames{ 0 };
+		std::optional<double> baselineMs;
+		double                avgFrameMs{ 0.0 };
+		FrameRecord           totals;
+		FrameRecord           peak;
 	};
 
-	/**
-	 * Split a spike into its native and Flash halves. native is the measured native
-	 * re-enumeration time for the peak frame (clamped non-negative); flash is the
-	 * remainder of the spike (clamped non-negative), i.e. the inferred ActionScript
-	 * render cost.
-	 */
-	[[nodiscard]] inline SplitResult ComputeSplit(double a_spikeMs, double a_nativeMsAtPeak)
+	class BurstTracker
 	{
-		const double native = std::max<double>(0.0, a_nativeMsAtPeak);
-		return { .nativeMs = native, .flashMs = std::max<double>(0.0, a_spikeMs - native) };
-	}
+	public:
+		static constexpr std::uint32_t kQuietFrames = 4;
+		static constexpr std::uint32_t kMaxFrames = 600;
+		static constexpr std::size_t   kMinBaselineFrames = 8;
+		static constexpr std::size_t   kBaselineReuseFrames = 16;
 
-	struct InvalidateStat
-	{
-		std::uint32_t count{ 0 };
-		double        totalMs{ 0.0 };
-	};
+		std::optional<BurstSummary> OnRefresh(std::string_view a_menu, std::uint32_t a_count, std::span<const double> a_preFrames)
+		{
+			std::optional<BurstSummary> closed;
+			if (_open && _open->menu != a_menu) {
+				closed = Close();
+			}
+			if (!_open) {
+				const bool reuse = _lastBaseline && _lastMenu == a_menu && _framesSinceClose < kBaselineReuseFrames;
+				_open.emplace();
+				_open->menu = a_menu;
+				_open->baselineMs = reuse ? _lastBaseline : Baseline(a_preFrames);
+			}
+			_open->count = a_count;
+			++_open->refreshes;
+			_refreshedSinceFrame = true;
 
-	/**
-	 * Fold a window's per-frame InvalidateListData call counts and durations into a
-	 * total call count and total milliseconds. The two spans are parallel per-frame
-	 * series; a length mismatch folds only the overlapping prefix.
-	 */
-	[[nodiscard]] inline InvalidateStat ComputeInvalidate(
-		std::span<const double> a_countsPerFrame, std::span<const double> a_msPerFrame)
-	{
-		InvalidateStat    out;
-		const std::size_t n = std::min<std::size_t>(a_countsPerFrame.size(), a_msPerFrame.size());
-		for (std::size_t i = 0; i < n; ++i) {
-			out.count += static_cast<std::uint32_t>(a_countsPerFrame[i]);
-			out.totalMs += a_msPerFrame[i];
+			return closed;
 		}
-		return out;
+
+		std::optional<BurstSummary> OnFrame(const FrameRecord& a_frame)
+		{
+			if (!_open) {
+				_framesSinceClose = (std::min)(_framesSinceClose + 1, kBaselineReuseFrames);
+
+				return std::nullopt;
+			}
+			++_open->frames;
+			_open->totals.Add(a_frame);
+			if (a_frame.frameMs > _open->peak.frameMs) {
+				_open->peak = a_frame;
+			}
+			_quiet = _refreshedSinceFrame ? 0 : _quiet + 1;
+			_refreshedSinceFrame = false;
+			if (_quiet < kQuietFrames && _open->frames < kMaxFrames) {
+				return std::nullopt;
+			}
+
+			return Close();
+		}
+
+		void Reset()
+		{
+			ClearOpen();
+			_lastBaseline.reset();
+			_lastMenu.clear();
+			_framesSinceClose = kBaselineReuseFrames;
+		}
+
+		[[nodiscard]] bool IsOpen() const { return _open.has_value(); }
+
+	private:
+		static std::optional<double> Baseline(std::span<const double> a_frames)
+		{
+			if (a_frames.size() < kMinBaselineFrames) {
+				return std::nullopt;
+			}
+			std::vector<double> sorted(a_frames.begin(), a_frames.end());
+			std::ranges::sort(sorted);
+			const std::size_t mid = sorted.size() / 2;
+
+			return sorted.size() % 2 == 0 ? (sorted[mid - 1] + sorted[mid]) / 2.0 : sorted[mid];
+		}
+
+		BurstSummary Close()
+		{
+			BurstSummary out = std::move(*_open);
+			out.avgFrameMs = out.frames == 0 ? 0.0 : out.totals.frameMs / out.frames;
+			ClearOpen();
+			_lastBaseline = out.baselineMs;
+			_lastMenu = out.menu;
+			_framesSinceClose = 0;
+
+			return out;
+		}
+
+		void ClearOpen()
+		{
+			_open.reset();
+			_refreshedSinceFrame = false;
+			_quiet = 0;
+		}
+
+		std::optional<BurstSummary> _open;
+		bool                        _refreshedSinceFrame{ false };
+		std::uint32_t               _quiet{ 0 };
+		std::optional<double>       _lastBaseline;
+		std::string                 _lastMenu;
+		std::size_t                 _framesSinceClose{ kBaselineReuseFrames };
+	};
+
+	[[nodiscard]] inline std::string FormatBurst(const BurstSummary& a_s)
+	{
+		const auto at = [](const auto& a_array, Bucket a_bucket) { return a_array[static_cast<std::size_t>(a_bucket)]; };
+		const auto counts = [&](const std::array<std::uint32_t, kBucketCount>& a_count) {
+			return std::format("msg {} adv {} disp {} out {}", at(a_count, Bucket::Message), at(a_count, Bucket::Advance),
+				at(a_count, Bucket::Display), at(a_count, Bucket::Outside));
+		};
+		const auto   calls = [&](const TimedCalls& a_calls) { return counts(a_calls.count); };
+		const double frames = a_s.frames == 0 ? 1.0 : static_cast<double>(a_s.frames);
+		const auto   perCall = [](double a_ms, std::uint32_t a_count) { return a_count == 0 ? 0.0 : a_ms / a_count; };
+		const auto   base = a_s.baselineMs ? std::format("{:.1f}", *a_s.baselineMs) : std::string("n/a");
+		const auto&  t = a_s.totals;
+		const auto&  p = a_s.peak;
+		auto         line = std::format(
+			"I5 frameprobe [{}] N={} refreshes={} frames={} | base {} avg {:.1f} peak {:.1f} ms"
+			" | avg/frame msg {:.1f} adv {:.1f} disp {:.1f} out {:.1f}"
+			" | invld {}x {:.1f}/call ({}) | plist {}x {:.1f}/call (i4 {:.1f}/call) ({})"
+			" | peak frame msg {:.1f} adv {:.1f} disp {:.1f} out {:.1f}",
+			a_s.menu, a_s.count, a_s.refreshes, a_s.frames, base, a_s.avgFrameMs, p.frameMs,
+			at(t.bucketMs, Bucket::Message) / frames, at(t.bucketMs, Bucket::Advance) / frames,
+			at(t.bucketMs, Bucket::Display) / frames, OutsideMs(t) / frames,
+			t.invld.TotalCount(), perCall(t.invld.TotalMs(), t.invld.TotalCount()), calls(t.invld),
+			t.plist.TotalCount(), perCall(t.plist.TotalMs(), t.plist.TotalCount()), perCall(t.plistI4Ms, t.plist.TotalCount()), calls(t.plist),
+			at(p.bucketMs, Bucket::Message), at(p.bucketMs, Bucket::Advance), at(p.bucketMs, Bucket::Display), OutsideMs(p));
+		if (std::ranges::any_of(t.offThread, [](std::uint32_t a_n) { return a_n != 0; })) {
+			line += std::format(" | offthread {}", counts(t.offThread));
+		}
+
+		return line;
 	}
 }

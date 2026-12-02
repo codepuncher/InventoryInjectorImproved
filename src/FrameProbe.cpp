@@ -4,11 +4,8 @@
 
 #include "FrameSpike.h"
 
-#include <array>
-#include <bit>
-#include <chrono>
-
-#include <fmt/ranges.h>
+#include <atomic>
+#include <utility>
 
 namespace InventoryInjectorImproved::FrameProbe
 {
@@ -16,187 +13,204 @@ namespace InventoryInjectorImproved::FrameProbe
 	{
 		using clock = std::chrono::steady_clock;
 		using UpdateFn = void(RE::Main*, float);
-		using ItemListUpdateFn = void(RE::ItemList*, RE::TESObjectREFR*);
 
-		constexpr std::size_t kWindow = 16;     // frames retained around a transfer
-		constexpr int         kPostFrames = 4;  // dump this many frames after a rebuild
-
-		/**
-		 * Module offsets of the seven direct `call ItemList::Update_Impl` sites on AE
-		 * 1.6.1170, reverse-engineered from the (Steamless-decrypted) binary. Update_Impl
-		 * has no entry seam CommonLib's trampoline can safely detour (write_branch clobbers
-		 * a function head), so each call site is redirected instead. Version-specific;
-		 * install self-validates each site (see InstallNativeUpdateHooks), so other builds
-		 * simply skip the native split rather than mis-patch.
-		 */
-		constexpr std::array<std::uintptr_t, 7> kUpdateImplCallSites{
-			0x8fb99c,
-			0x8fd9bd,
-			0x92cd6f,
-			0x92daef,
-			0x92e2bb,
-			0x92f601,
-			0x92f835,
-		};
-
-		/**
-		 * The trampolined original main-update, behind a getter to avoid a mutable global.
-		 */
-		REL::Relocation<UpdateFn>& OriginalUpdate()
-		{
-			static REL::Relocation<UpdateFn> original;
-			return original;
-		}
-
-		/**
-		 * The original ItemList::Update_Impl, resolved from the patched call sites (they
-		 * all target the same function). Behind a getter to avoid a mutable global.
-		 */
-		REL::Relocation<ItemListUpdateFn>& OriginalUpdateImpl()
-		{
-			static REL::Relocation<ItemListUpdateFn> original;
-			return original;
-		}
+		constexpr std::size_t kBaselineWindow = 16;
 
 		struct ProbeState
 		{
-			FrameRing         ring{ kWindow };
-			FrameRing         nativeRing{ kWindow };  // native-update ms, aligned frame-for-frame with ring
-			clock::time_point lastFrame;              // default-constructs to the clock epoch (zero); first-frame sentinel
-			bool              pending{ false };
-			int               framesAfter{ 0 };
-			const char*       menu{ "" };
-			std::uint32_t     count{ 0 };
-			std::int64_t      nativeUsThisFrame{ 0 };     // accrued by UpdateImpl, flushed each frame
-			FrameRing         invldCountRing{ kWindow };  // InvalidateListData calls per frame, aligned with ring
-			FrameRing         invldMsRing{ kWindow };     // InvalidateListData ms per frame, aligned with ring
-			std::int64_t      invldUsThisFrame{ 0 };      // accrued by detail::NoteInvalidateListData, flushed each frame
-			std::uint32_t     invldCountThisFrame{ 0 };   // "
+			FrameRing                                            ring{ kBaselineWindow };
+			clock::time_point                                    lastFrame;
+			BucketClock                                          buckets;
+			FrameRecord                                          current;
+			BurstTracker                                         burst;
+			std::atomic<std::thread::id>                         mainThread;
+			std::array<std::atomic<std::uint32_t>, kBucketCount> offThread{};
 		};
 
-		/**
-		 * All probe state, in a function-local static (avoids a mutable global). Touched
-		 * only on the main thread: OnFrame from Main::Update, NoteRefresh from the
-		 * processList hook, UpdateImpl from the ItemList::Update_Impl detour, and
-		 * detail::NoteInvalidateListData from the InvalidateListData GFx wrap, all of which
-		 * run there, so no locking is needed.
-		 */
 		ProbeState& State()
 		{
 			static ProbeState state;
+
 			return state;
 		}
 
-		/**
-		 * Record this frame's duration; a few frames after a rebuild, dump its window.
-		 */
+		REL::Relocation<UpdateFn>& OriginalUpdate()
+		{
+			static REL::Relocation<UpdateFn> original;
+
+			return original;
+		}
+
+		bool DebugOn()
+		{
+			return spdlog::should_log(spdlog::level::debug);
+		}
+
+		double NowMs() noexcept
+		{
+			return std::chrono::duration<double, std::milli>(clock::now().time_since_epoch()).count();
+		}
+
+		void LogSummary(const std::optional<BurstSummary>& a_summary)
+		{
+			if (!a_summary) {
+				return;
+			}
+			logger::debug("{}", FormatBurst(*a_summary));
+		}
+
+		bool OnMainThread()
+		{
+			return std::this_thread::get_id() == State().mainThread.load(std::memory_order_relaxed);
+		}
+
+		bool ShouldTime(Bucket a_source)
+		{
+			if (!DebugOn()) {
+				return false;
+			}
+			auto& s = State();
+			if (!OnMainThread()) {
+				s.offThread.at(static_cast<std::size_t>(a_source)).fetch_add(1, std::memory_order_relaxed);
+				return false;
+			}
+
+			return true;
+		}
+
+		class BucketScope
+		{
+		public:
+			explicit BucketScope(Bucket a_bucket) :
+				_clock(State().buckets)
+			{
+				_clock.Enter(a_bucket, NowMs());
+			}
+
+			~BucketScope() { _clock.Exit(NowMs()); }
+			BucketScope(const BucketScope&) = delete;
+			BucketScope(BucketScope&&) = delete;
+			BucketScope& operator=(const BucketScope&) = delete;
+			BucketScope& operator=(BucketScope&&) = delete;
+
+		private:
+			BucketClock& _clock;
+		};
+
+		template <class Menu>
+		struct MenuHooks
+		{
+			using ProcessMessageFn = RE::UI_MESSAGE_RESULTS(RE::IMenu*, RE::UIMessage&);
+			using AdvanceMovieFn = void(RE::IMenu*, float, std::uint32_t);
+			using PostDisplayFn = void(RE::IMenu*);
+
+			static REL::Relocation<ProcessMessageFn>& OriginalProcessMessage()
+			{
+				static REL::Relocation<ProcessMessageFn> original;
+
+				return original;
+			}
+
+			static REL::Relocation<AdvanceMovieFn>& OriginalAdvanceMovie()
+			{
+				static REL::Relocation<AdvanceMovieFn> original;
+
+				return original;
+			}
+
+			static REL::Relocation<PostDisplayFn>& OriginalPostDisplay()
+			{
+				static REL::Relocation<PostDisplayFn> original;
+
+				return original;
+			}
+
+			static RE::UI_MESSAGE_RESULTS ProcessMessage(RE::IMenu* a_this, RE::UIMessage& a_message)
+			{
+				if (!ShouldTime(Bucket::Message)) {
+					return OriginalProcessMessage()(a_this, a_message);
+				}
+				const BucketScope scope{ Bucket::Message };
+
+				return OriginalProcessMessage()(a_this, a_message);
+			}
+
+			static void AdvanceMovie(RE::IMenu* a_this, float a_interval, std::uint32_t a_currentTime)
+			{
+				if (!ShouldTime(Bucket::Advance)) {
+					OriginalAdvanceMovie()(a_this, a_interval, a_currentTime);
+
+					return;
+				}
+				const BucketScope scope{ Bucket::Advance };
+				OriginalAdvanceMovie()(a_this, a_interval, a_currentTime);
+			}
+
+			static void PostDisplay(RE::IMenu* a_this)
+			{
+				if (!ShouldTime(Bucket::Display)) {
+					OriginalPostDisplay()(a_this);
+
+					return;
+				}
+				const BucketScope scope{ Bucket::Display };
+				OriginalPostDisplay()(a_this);
+			}
+
+			static void Install(REL::VariantID a_vtable)
+			{
+				REL::Relocation<std::uintptr_t> vtbl{ a_vtable };
+				if (!vtbl.address()) {
+					return;
+				}
+				OriginalProcessMessage() = vtbl.write_vfunc(0x4, ProcessMessage);
+				OriginalAdvanceMovie() = vtbl.write_vfunc(0x5, AdvanceMovie);
+				OriginalPostDisplay() = vtbl.write_vfunc(0x6, PostDisplay);
+			}
+		};
+
+		void ResetState(ProbeState& a_s)
+		{
+			a_s.burst.Reset();
+			a_s.ring.Clear();
+			a_s.lastFrame = clock::time_point{};
+			a_s.current = FrameRecord{};
+			a_s.buckets = BucketClock{};
+			for (auto& n : a_s.offThread) {
+				n.store(0, std::memory_order_relaxed);
+			}
+		}
+
 		void OnFrame()
 		{
 			auto& s = State();
+			if (s.mainThread.load(std::memory_order_relaxed) == std::thread::id{}) {
+				s.mainThread.store(std::this_thread::get_id(), std::memory_order_relaxed);
+			}
+			if (!DebugOn()) {
+				ResetState(s);
 
-			// Near-zero when off: drop bookkeeping and clear stale window state so a re-enable starts clean.
-			if (!spdlog::should_log(spdlog::level::debug)) {
-				s.pending = false;
-				s.framesAfter = 0;
-				s.lastFrame = clock::time_point{};
-				s.nativeUsThisFrame = 0;
-				s.invldUsThisFrame = 0;
-				s.invldCountThisFrame = 0;
-				s.ring.Clear();
-				s.nativeRing.Clear();
-				s.invldCountRing.Clear();
-				s.invldMsRing.Clear();
 				return;
 			}
 
-			const auto now = clock::now();
-			if (s.lastFrame.time_since_epoch().count() != 0) {
-				const double ms = std::chrono::duration<double, std::milli>(now - s.lastFrame).count();
-				s.ring.Push(ms);
-				s.nativeRing.Push(static_cast<double>(s.nativeUsThisFrame) / 1000.0);
-				s.invldCountRing.Push(static_cast<double>(s.invldCountThisFrame));
-				s.invldMsRing.Push(static_cast<double>(s.invldUsThisFrame) / 1000.0);
-			}
-			s.nativeUsThisFrame = 0;
-			s.invldUsThisFrame = 0;
-			s.invldCountThisFrame = 0;
-			s.lastFrame = now;
-
-			if (!s.pending) {
-				return;
-			}
-			if (++s.framesAfter < kPostFrames) {
+			const auto  now = clock::now();
+			const auto  previous = std::exchange(s.lastFrame, now);
+			FrameRecord frame = std::exchange(s.current, FrameRecord{});
+			frame.bucketMs = s.buckets.TakeTotals();
+			std::ranges::transform(s.offThread, frame.offThread.begin(), [](auto& a_n) { return a_n.exchange(0, std::memory_order_relaxed); });
+			if (previous.time_since_epoch().count() == 0) {
 				return;
 			}
 
-			s.pending = false;
-			const auto   window = s.ring.Snapshot();
-			const auto   nativeWindow = s.nativeRing.Snapshot();
-			const auto   r = ComputeSpike(window);
-			const double nativeMs = r.peakIndex < nativeWindow.size() ? nativeWindow[r.peakIndex] : 0.0;
-			const auto   split = ComputeSplit(r.spikeMs, nativeMs);
-			const auto   invld = ComputeInvalidate(s.invldCountRing.Snapshot(), s.invldMsRing.Snapshot());
-			logger::debug(
-				"I4 frameprobe [{}] N={} | window ms: {:.1f} | peak {:.1f}ms baseline {:.1f}ms spike +{:.1f}ms | native {:.1f}ms flash {:.1f}ms | invld {}x {:.1f}ms",
-				s.menu, s.count, fmt::join(window, " "), r.peakMs, r.baselineMs, r.spikeMs, split.nativeMs, split.flashMs, invld.count, invld.totalMs);
+			frame.frameMs = std::chrono::duration<double, std::milli>(now - previous).count();
+			s.ring.Push(frame.frameMs);
+			LogSummary(s.burst.OnFrame(frame));
 		}
 
 		void Update(RE::Main* a_main, float a_delta)
 		{
 			OriginalUpdate()(a_main, a_delta);
 			OnFrame();
-		}
-
-		/**
-		 * Call-site detour for ItemList::Update_Impl: time the native rebuild and add it to
-		 * this frame's tally. Always calls through, so inventory behaviour is unchanged.
-		 */
-		void UpdateImpl(RE::ItemList* a_this, RE::TESObjectREFR* a_owner)
-		{
-			if (!spdlog::should_log(spdlog::level::debug)) {
-				OriginalUpdateImpl()(a_this, a_owner);
-				return;
-			}
-			const auto t0 = clock::now();
-			OriginalUpdateImpl()(a_this, a_owner);
-			const auto us = std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - t0).count();
-			State().nativeUsThisFrame += us;
-		}
-
-		/**
-		 * Redirect the ItemList::Update_Impl call sites to the timing detour. Gated on the
-		 * exact game version the offsets were reverse-engineered against (AE 1.6.1170): on
-		 * any other build nothing is read or patched, so the native split is simply absent
-		 * rather than dereferencing an unmapped address. Within that version each site is
-		 * still self-validated (a `call rel32` whose target resolves to Update_Impl) to
-		 * catch an offset transcription error before patching.
-		 */
-		void InstallNativeUpdateHooks(SKSE::Trampoline& a_trampoline)
-		{
-			if (REL::Module::get().version() != REL::Version(1, 6, 1170, 0)) {
-				logger::info("FrameProbe: native split unavailable (mapped for AE 1.6.1170 only)");
-				return;
-			}
-
-			const auto target = REL::Relocation<std::uintptr_t>{ REL::RelocationID(50099, 51031) }.address();
-			OriginalUpdateImpl() = target;  // all validated sites resolve to this same function
-
-			int hooked = 0;
-			for (const auto offset : kUpdateImplCallSites) {
-				const auto address = REL::Offset(offset).address();
-				if (*std::bit_cast<const std::uint8_t*>(address) != 0xE8) {
-					continue;
-				}
-				const auto rel = *std::bit_cast<const std::int32_t*>(address + 1);
-				const auto callTarget = address + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-				if (callTarget != target) {
-					continue;
-				}
-				a_trampoline.write_call<5>(address, UpdateImpl);
-				++hooked;
-			}
-			logger::info("FrameProbe: installed {} of {} ItemList::Update_Impl call-site hooks",
-				hooked, kUpdateImplCallSites.size());
 		}
 	}
 
@@ -208,8 +222,6 @@ namespace InventoryInjectorImproved::FrameProbe
 		}
 		installed = true;
 
-		auto& trampoline = SKSE::GetTrampoline();
-
 		/**
 		 * Main-loop per-frame update. RelocationID(35551, 36544) with the call-site
 		 * offset below is the SE/AE main-update seam, verified in-game 2026-07-02: it
@@ -217,31 +229,46 @@ namespace InventoryInjectorImproved::FrameProbe
 		 */
 		const REL::Relocation<std::uintptr_t> hook{ REL::RelocationID(35551, 36544),
 			REL::Relocate(0x11F, 0x160) };
-		OriginalUpdate() = trampoline.write_call<5>(hook.address(), Update);
+		OriginalUpdate() = SKSE::GetTrampoline().write_call<5>(hook.address(), Update);
 		logger::info("FrameProbe: installed main-update hook");
 
-		InstallNativeUpdateHooks(trampoline);
+		MenuHooks<RE::InventoryMenu>::Install(RE::VTABLE_InventoryMenu[0]);
+		MenuHooks<RE::ContainerMenu>::Install(RE::VTABLE_ContainerMenu[0]);
+		MenuHooks<RE::BarterMenu>::Install(RE::VTABLE_BarterMenu[0]);
+		MenuHooks<RE::GiftMenu>::Install(RE::VTABLE_GiftMenu[0]);
+		MenuHooks<RE::CraftingMenu>::Install(RE::VTABLE_CraftingMenu[0]);
+		MenuHooks<RE::MagicMenu>::Install(RE::VTABLE_MagicMenu[0]);
+		logger::info("FrameProbe: hooked message/advance/display on 6 menus");
 	}
 
 	void NoteRefresh(const char* a_menu, std::uint32_t a_count)
 	{
-		if (!spdlog::should_log(spdlog::level::debug)) {
+		if (!ShouldTime(Bucket::Outside)) {
 			return;
 		}
 		auto& s = State();
-		s.menu = a_menu;
-		s.count = a_count;
-		s.pending = true;
-		s.framesAfter = 0;
+		LogSummary(s.burst.OnRefresh(a_menu ? a_menu : "", a_count, s.ring.Snapshot()));
+	}
+
+	void NoteProcessList(std::int64_t a_totalUs, std::int64_t a_i4Us)
+	{
+		if (!DebugOn() || !OnMainThread()) {
+			return;
+		}
+		auto& s = State();
+		s.current.plist.Add(s.buckets.Current(), static_cast<double>(a_totalUs) / 1000.0);
+		s.current.plistI4Ms += static_cast<double>(a_i4Us) / 1000.0;
 	}
 
 	namespace detail
 	{
 		void NoteInvalidateListData(std::int64_t a_microseconds)
 		{
+			if (!ShouldTime(Bucket::Outside)) {
+				return;
+			}
 			auto& s = State();
-			s.invldUsThisFrame += a_microseconds;
-			s.invldCountThisFrame += 1;
+			s.current.invld.Add(s.buckets.Current(), static_cast<double>(a_microseconds) / 1000.0);
 		}
 	}
 }

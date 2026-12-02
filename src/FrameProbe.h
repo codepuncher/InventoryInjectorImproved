@@ -13,26 +13,17 @@ namespace InventoryInjectorImproved::FrameProbe
 {
 #ifdef I5_FRAME_PROBE
 	/**
-	 * Install the per-frame main-update hook once. The caller must already have reserved
-	 * the trampoline budget in TrampolineBudget.h through a single SKSE::AllocTrampoline
-	 * call. Safe to call repeatedly.
+	 * The caller must already have reserved the trampoline budget in
+	 * TrampolineBudget.h through a single SKSE::AllocTrampoline call.
 	 */
 	void Install();
 
-	/**
-	 * Signal that a list rebuild landed this frame, tagging the pending dump with the
-	 * menu and entry count. No-op unless debug logging is on. Called from the
-	 * processList hook on the main thread.
-	 */
 	void NoteRefresh(const char* a_menu, std::uint32_t a_count);
+
+	void NoteProcessList(std::int64_t a_totalUs, std::int64_t a_i4Us);
 
 	namespace detail
 	{
-		/**
-		 * Add one InventoryLists.InvalidateListData call and its duration (microseconds) to
-		 * the current frame's tally, later folded across the transfer window and printed with
-		 * the spike. Called from TimeInvalidateListData on the main thread.
-		 */
 		void NoteInvalidateListData(std::int64_t a_microseconds);
 	}
 
@@ -54,6 +45,7 @@ namespace InventoryInjectorImproved::FrameProbe
 #else
 	inline void Install() {}
 	inline void NoteRefresh([[maybe_unused]] const char* a_menu, [[maybe_unused]] std::uint32_t a_count) {}
+	inline void NoteProcessList([[maybe_unused]] std::int64_t a_totalUs, [[maybe_unused]] std::int64_t a_i4Us) {}
 
 	template <class F>
 	void TimeInvalidateListData(F&& a_fn)
