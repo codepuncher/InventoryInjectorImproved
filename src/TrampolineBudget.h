@@ -9,7 +9,7 @@ namespace InventoryInjectorImproved
 	inline constexpr std::size_t kConsoleHookVeneers = 1;
 
 #ifdef I5_FRAME_PROBE
-	inline constexpr std::size_t kFrameProbeVeneers = 2;  // budgets the max: main update + UpdateImpl (UpdateImpl hooked only on AE 1.6.1170); CommonLib shares one veneer per destination
+	inline constexpr std::size_t kFrameProbeVeneers = 1;
 #else
 	inline constexpr std::size_t kFrameProbeVeneers = 0;
 #endif

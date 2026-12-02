@@ -497,6 +497,7 @@ namespace InventoryInjectorImproved::I4Hook
 				const std::int64_t total_us = std::chrono::duration_cast<std::chrono::microseconds>(t2 - cr.started).count();
 
 				RecordTiming(menu, count, cr.hits, total_us, i4_us, false);
+				FrameProbe::NoteProcessList(total_us, i4_us);
 				FrameProbe::NoteRefresh(menu, count);
 
 				if (!wantLog) {
@@ -519,6 +520,7 @@ namespace InventoryInjectorImproved::I4Hook
 				const auto b1 = std::chrono::high_resolution_clock::now();
 				const auto us = std::chrono::duration_cast<std::chrono::microseconds>(b1 - b0).count();
 				RecordTiming(a_menu, a_count, 0, us, us, true);
+				FrameProbe::NoteProcessList(us, us);
 				FrameProbe::NoteRefresh(a_menu, a_count);
 				if (a_wantLog) {
 					logger::debug(

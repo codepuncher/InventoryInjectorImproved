@@ -3,11 +3,42 @@
 
 #include "FrameSpike.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using InventoryInjectorImproved::ComputeSpike;
+using InventoryInjectorImproved::Bucket;
+using InventoryInjectorImproved::BucketClock;
+using InventoryInjectorImproved::BurstSummary;
+using InventoryInjectorImproved::BurstTracker;
+using InventoryInjectorImproved::FormatBurst;
+using InventoryInjectorImproved::FrameRecord;
 using InventoryInjectorImproved::FrameRing;
+using InventoryInjectorImproved::OutsideMs;
+
+namespace
+{
+	constexpr auto kOutside = static_cast<std::size_t>(Bucket::Outside);
+	constexpr auto kMessage = static_cast<std::size_t>(Bucket::Message);
+	constexpr auto kAdvance = static_cast<std::size_t>(Bucket::Advance);
+	constexpr auto kDisplay = static_cast<std::size_t>(Bucket::Display);
+
+	FrameRecord Frame(double a_ms)
+	{
+		FrameRecord f;
+		f.frameMs = a_ms;
+
+		return f;
+	}
+
+	std::vector<double> Flat(std::size_t a_count, double a_ms)
+	{
+		return std::vector<double>(a_count, a_ms);
+	}
+}
 
 TEST_CASE("FrameRing keeps last N in oldest-to-newest order", "[frameprobe]")
 {
@@ -35,82 +66,277 @@ TEST_CASE("FrameRing::Clear empties the ring and it is reusable", "[frameprobe]"
 	CHECK(ring.Snapshot() == std::vector<double>{ 5.0 });
 }
 
-TEST_CASE("ComputeSpike isolates the peak frame against a baseline", "[frameprobe]")
+TEST_CASE("BucketClock credits a single bucket", "[frameprobe]")
 {
-	const std::vector<double> window{ 16.7, 16.9, 41.2, 17.1, 16.8 };
-	const auto                r = ComputeSpike(window);
-	CHECK_THAT(r.peakMs, WithinAbs(41.2, 0.001));
-	CHECK_THAT(r.baselineMs, WithinAbs(16.85, 0.001));  // median of {16.7,16.8,16.9,17.1}
-	CHECK_THAT(r.spikeMs, WithinAbs(24.35, 0.001));
+	BucketClock clock;
+	clock.Enter(Bucket::Message, 0.0);
+	clock.Exit(10.0);
+
+	const auto totals = clock.TakeTotals();
+	CHECK_THAT(totals[kMessage], WithinAbs(10.0, 1e-9));
+	CHECK(totals[kOutside] == 0.0);
+	CHECK(totals[kAdvance] == 0.0);
+	CHECK(totals[kDisplay] == 0.0);
+
+	const auto again = clock.TakeTotals();
+	CHECK(again[kMessage] == 0.0);
 }
 
-TEST_CASE("ComputeSpike reports no spike on a flat window", "[frameprobe]")
+TEST_CASE("BucketClock times nested buckets exclusively", "[frameprobe]")
 {
-	const std::vector<double> window{ 16.7, 16.7, 16.7, 16.7 };
-	const auto                r = ComputeSpike(window);
-	CHECK_THAT(r.spikeMs, WithinAbs(0.0, 0.001));
+	BucketClock clock;
+	clock.Enter(Bucket::Advance, 0.0);
+	clock.Enter(Bucket::Message, 4.0);
+	CHECK(clock.Current() == Bucket::Message);
+	clock.Exit(10.0);
+	CHECK(clock.Current() == Bucket::Advance);
+	clock.Exit(15.0);
+	CHECK(clock.Current() == Bucket::Outside);
+
+	const auto totals = clock.TakeTotals();
+	CHECK_THAT(totals[kAdvance], WithinAbs(9.0, 1e-9));
+	CHECK_THAT(totals[kMessage], WithinAbs(6.0, 1e-9));
 }
 
-TEST_CASE("ComputeSpike handles empty and single-element windows", "[frameprobe]")
+TEST_CASE("BucketClock ignores calls nested deeper than 8", "[frameprobe]")
 {
-	const auto empty = ComputeSpike(std::span<const double>{});
-	CHECK(empty.peakMs == 0.0);
-	CHECK(empty.baselineMs == 0.0);
-	CHECK(empty.spikeMs == 0.0);
+	BucketClock clock;
+	for (int i = 0; i < 9; ++i) {
+		clock.Enter(Bucket::Display, static_cast<double>(i));
+	}
+	for (int i = 0; i < 9; ++i) {
+		clock.Exit(static_cast<double>(20 + i));
+	}
+	CHECK(clock.Current() == Bucket::Outside);
 
-	const std::vector<double> one{ 20.0 };
-	const auto                r = ComputeSpike(one);
-	CHECK_THAT(r.peakMs, WithinAbs(20.0, 0.001));
-	CHECK_THAT(r.baselineMs, WithinAbs(0.0, 0.001));
-	CHECK_THAT(r.spikeMs, WithinAbs(20.0, 0.001));
+	const auto totals = clock.TakeTotals();
+	CHECK_THAT(totals[kDisplay], WithinAbs(28.0, 1e-9));
 }
 
-TEST_CASE("ComputeSpike reports the peak frame index", "[frameprobe]")
+TEST_CASE("OutsideMs clamps at zero", "[frameprobe]")
 {
-	const std::vector<double> window{ 16.7, 16.9, 41.2, 17.1, 16.8 };
-	const auto                r = ComputeSpike(window);
-	CHECK(r.peakIndex == 2);
+	FrameRecord over = Frame(10.0);
+	over.bucketMs[kMessage] = 4.0;
+	over.bucketMs[kAdvance] = 4.0;
+	over.bucketMs[kDisplay] = 4.0;
+	CHECK(OutsideMs(over) == 0.0);
+
+	FrameRecord under = Frame(30.0);
+	under.bucketMs[kMessage] = 5.0;
+	under.bucketMs[kAdvance] = 10.0;
+	under.bucketMs[kDisplay] = 5.0;
+	CHECK_THAT(OutsideMs(under), WithinAbs(10.0, 1e-9));
 }
 
-TEST_CASE("ComputeSplit derives flash by subtracting native from the spike", "[frameprobe]")
+TEST_CASE("BurstTracker ignores frames with no open burst", "[frameprobe]")
 {
-	const auto s = InventoryInjectorImproved::ComputeSplit(12.6, 8.9);
-	CHECK_THAT(s.nativeMs, WithinAbs(8.9, 0.001));
-	CHECK_THAT(s.flashMs, WithinAbs(3.7, 0.001));
+	BurstTracker tracker;
+	CHECK_FALSE(tracker.OnFrame(Frame(50.0)).has_value());
+	CHECK_FALSE(tracker.IsOpen());
 }
 
-TEST_CASE("ComputeSplit clamps flash and native at zero", "[frameprobe]")
+TEST_CASE("BurstTracker closes after four quiet frames", "[frameprobe]")
 {
-	const auto over = InventoryInjectorImproved::ComputeSplit(5.0, 8.0);  // native exceeds spike
-	CHECK_THAT(over.nativeMs, WithinAbs(8.0, 0.001));
-	CHECK_THAT(over.flashMs, WithinAbs(0.0, 0.001));
+	BurstTracker tracker;
+	const auto   pre = Flat(10, 33.0);
+	CHECK_FALSE(tracker.OnRefresh("Container", 922, pre).has_value());
 
-	const auto neg = InventoryInjectorImproved::ComputeSplit(5.0, -1.0);  // guard a bad native value
-	CHECK_THAT(neg.nativeMs, WithinAbs(0.0, 0.001));
-	CHECK_THAT(neg.flashMs, WithinAbs(5.0, 0.001));
+	const std::vector<double> frames{ 140.0, 33.0, 33.0, 33.0, 33.0 };
+	for (std::size_t i = 0; i + 1 < frames.size(); ++i) {
+		CHECK_FALSE(tracker.OnFrame(Frame(frames[i])).has_value());
+	}
+	const auto summary = tracker.OnFrame(Frame(frames.back()));
+	REQUIRE(summary.has_value());
+	CHECK(summary->menu == "Container");
+	CHECK(summary->count == 922);
+	CHECK(summary->frames == 5);
+	CHECK(summary->refreshes == 1);
+	REQUIRE(summary->baselineMs.has_value());
+	CHECK_THAT(*summary->baselineMs, WithinAbs(33.0, 1e-9));
+	CHECK_THAT(summary->peak.frameMs, WithinAbs(140.0, 1e-9));
+	CHECK_THAT(summary->avgFrameMs, WithinAbs((140.0 + (4 * 33.0)) / 5.0, 1e-9));
+	CHECK_FALSE(tracker.IsOpen());
 }
 
-TEST_CASE("ComputeInvalidate sums call counts and durations across a window", "[frameprobe]")
+TEST_CASE("BurstTracker extends on each refresh", "[frameprobe]")
 {
-	const std::vector<double> counts{ 0.0, 2.0, 0.0, 1.0 };
-	const std::vector<double> ms{ 0.0, 3.0, 0.0, 1.5 };
-	const auto                r = InventoryInjectorImproved::ComputeInvalidate(counts, ms);
-	CHECK(r.count == 3);
-	CHECK_THAT(r.totalMs, WithinAbs(4.5, 0.001));
+	BurstTracker tracker;
+	const auto   pre = Flat(10, 33.0);
+	for (int i = 0; i < 3; ++i) {
+		CHECK_FALSE(tracker.OnRefresh("Container", 922, pre).has_value());
+		CHECK_FALSE(tracker.OnFrame(Frame(140.0)).has_value());
+	}
+	for (int i = 0; i < 3; ++i) {
+		CHECK_FALSE(tracker.OnFrame(Frame(33.0)).has_value());
+	}
+	const auto summary = tracker.OnFrame(Frame(33.0));
+	REQUIRE(summary.has_value());
+	CHECK(summary->refreshes == 3);
+	CHECK(summary->frames == 7);
 }
 
-TEST_CASE("ComputeInvalidate on empty windows is zero", "[frameprobe]")
+TEST_CASE("BurstTracker reports no baseline with fewer than 8 pre-frames", "[frameprobe]")
 {
-	const auto r = InventoryInjectorImproved::ComputeInvalidate(std::span<const double>{}, std::span<const double>{});
-	CHECK(r.count == 0);
-	CHECK_THAT(r.totalMs, WithinAbs(0.0, 0.001));
+	BurstTracker tracker;
+	const auto   pre = Flat(7, 33.0);
+	tracker.OnRefresh("Inventory", 674, pre);
+	std::optional<BurstSummary> summary;
+	for (int i = 0; i < 5 && !summary; ++i) {
+		summary = tracker.OnFrame(Frame(30.0));
+	}
+	REQUIRE(summary.has_value());
+	CHECK_FALSE(summary->baselineMs.has_value());
 }
 
-TEST_CASE("ComputeInvalidate folds only the overlapping prefix on mismatched lengths", "[frameprobe]")
+TEST_CASE("BurstTracker closes on a menu change", "[frameprobe]")
 {
-	const std::vector<double> counts{ 1.0, 1.0, 1.0 };
-	const std::vector<double> ms{ 2.0, 4.0 };  // shorter
-	const auto                r = InventoryInjectorImproved::ComputeInvalidate(counts, ms);
-	CHECK(r.count == 2);
-	CHECK_THAT(r.totalMs, WithinAbs(6.0, 0.001));
+	BurstTracker tracker;
+	const auto   pre = Flat(10, 33.0);
+	tracker.OnRefresh("Container", 922, pre);
+	tracker.OnFrame(Frame(140.0));
+
+	const auto summary = tracker.OnRefresh("Barter", 467, pre);
+	REQUIRE(summary.has_value());
+	CHECK(summary->menu == "Container");
+	CHECK(summary->frames == 1);
+	CHECK(tracker.IsOpen());
+}
+
+TEST_CASE("BurstTracker caps a burst at 600 frames", "[frameprobe]")
+{
+	BurstTracker                tracker;
+	const auto                  pre = Flat(10, 33.0);
+	std::optional<BurstSummary> summary;
+	std::uint32_t               frames = 0;
+	while (!summary && frames < 1000) {
+		tracker.OnRefresh("Container", 922, pre);
+		summary = tracker.OnFrame(Frame(140.0));
+		++frames;
+	}
+	REQUIRE(summary.has_value());
+	CHECK(frames == 600);
+	CHECK(summary->frames == 600);
+	CHECK_FALSE(tracker.IsOpen());
+}
+
+TEST_CASE("BurstTracker sums bucket and call totals", "[frameprobe]")
+{
+	BurstTracker tracker;
+	const auto   pre = Flat(10, 33.0);
+	tracker.OnRefresh("Container", 922, pre);
+	for (int i = 0; i < 2; ++i) {
+		FrameRecord f = Frame(140.0);
+		f.bucketMs[kMessage] = 2.0;
+		f.invld.Add(Bucket::Message, 20.0);
+		f.offThread[kAdvance] = 1;
+		tracker.OnFrame(f);
+	}
+	std::optional<BurstSummary> summary;
+	for (int i = 0; i < 4 && !summary; ++i) {
+		summary = tracker.OnFrame(Frame(33.0));
+	}
+	REQUIRE(summary.has_value());
+	CHECK_THAT(summary->totals.bucketMs[kMessage], WithinAbs(4.0, 1e-9));
+	CHECK(summary->totals.invld.TotalCount() == 2);
+	CHECK_THAT(summary->totals.invld.TotalMs(), WithinAbs(40.0, 1e-9));
+	CHECK(summary->totals.offThread[kAdvance] == 2);
+}
+
+TEST_CASE("BurstTracker Reset drops the open burst", "[frameprobe]")
+{
+	BurstTracker tracker;
+	const auto   pre = Flat(10, 33.0);
+	tracker.OnRefresh("Container", 922, pre);
+	tracker.Reset();
+	CHECK_FALSE(tracker.IsOpen());
+	for (int i = 0; i < 4; ++i) {
+		CHECK_FALSE(tracker.OnFrame(Frame(33.0)).has_value());
+	}
+}
+
+TEST_CASE("BurstTracker reuses the previous baseline for a burst that reopens soon", "[frameprobe]")
+{
+	BurstTracker tracker;
+	tracker.OnRefresh("Container", 922, Flat(10, 33.0));
+	std::optional<BurstSummary> first;
+	for (int i = 0; i < 5 && !first; ++i) {
+		first = tracker.OnFrame(Frame(140.0));
+	}
+	REQUIRE(first.has_value());
+
+	tracker.OnFrame(Frame(140.0));
+	tracker.OnRefresh("Container", 921, Flat(16, 140.0));
+	std::optional<BurstSummary> second;
+	for (int i = 0; i < 5 && !second; ++i) {
+		second = tracker.OnFrame(Frame(140.0));
+	}
+	REQUIRE(second.has_value());
+	REQUIRE(second->baselineMs.has_value());
+	CHECK_THAT(*second->baselineMs, WithinAbs(33.0, 1e-9));
+}
+
+TEST_CASE("BurstTracker takes a fresh baseline once the ring has refilled", "[frameprobe]")
+{
+	BurstTracker tracker;
+	tracker.OnRefresh("Container", 922, Flat(10, 33.0));
+	std::optional<BurstSummary> first;
+	for (int i = 0; i < 5 && !first; ++i) {
+		first = tracker.OnFrame(Frame(140.0));
+	}
+	REQUIRE(first.has_value());
+
+	for (std::size_t i = 0; i < BurstTracker::kBaselineReuseFrames; ++i) {
+		tracker.OnFrame(Frame(25.0));
+	}
+	tracker.OnRefresh("Container", 921, Flat(16, 25.0));
+	std::optional<BurstSummary> second;
+	for (int i = 0; i < 5 && !second; ++i) {
+		second = tracker.OnFrame(Frame(140.0));
+	}
+	REQUIRE(second.has_value());
+	REQUIRE(second->baselineMs.has_value());
+	CHECK_THAT(*second->baselineMs, WithinAbs(25.0, 1e-9));
+}
+
+TEST_CASE("FormatBurst prints the summary line", "[frameprobe]")
+{
+	BurstSummary s;
+	s.menu = "Container";
+	s.count = 922;
+	s.refreshes = 170;
+	s.frames = 176;
+	s.baselineMs = 33.0;
+	s.avgFrameMs = 141.2;
+	s.peak.frameMs = 168.6;
+	s.totals.frameMs = 141.2 * 176;
+	for (int i = 0; i < 170; ++i) {
+		s.totals.invld.Add(Bucket::Message, 23.0);
+	}
+
+	const std::string line = FormatBurst(s);
+	CHECK(line.starts_with("I5 frameprobe [Container] N=922 refreshes=170 frames=176 | base 33.0 avg 141.2 peak 168.6 ms"));
+	CHECK(line.find("invld 170x 23.0/call (msg 170 adv 0 disp 0 out 0)") != std::string::npos);
+	CHECK(line.find("offthread") == std::string::npos);
+
+	s.baselineMs.reset();
+	s.totals.offThread[kAdvance] = 3;
+	const std::string noBase = FormatBurst(s);
+	CHECK(noBase.find("base n/a") != std::string::npos);
+	CHECK(noBase.ends_with(" | offthread msg 0 adv 3 disp 0 out 0"));
+}
+
+TEST_CASE("BurstTracker takes a fresh baseline when a different menu opens a burst", "[frameprobe]")
+{
+	BurstTracker tracker;
+	tracker.OnRefresh("Container", 922, Flat(10, 33.0));
+	tracker.OnFrame(Frame(140.0));
+	const auto closed = tracker.OnRefresh("Barter", 365, Flat(16, 20.0));
+	REQUIRE(closed.has_value());
+	std::optional<BurstSummary> second;
+	for (int i = 0; i < 5 && !second; ++i) {
+		second = tracker.OnFrame(Frame(140.0));
+	}
+	REQUIRE(second.has_value());
+	REQUIRE(second->baselineMs.has_value());
+	CHECK_THAT(*second->baselineMs, WithinAbs(20.0, 1e-9));
 }
