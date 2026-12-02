@@ -207,7 +207,8 @@ jobs:
 
   build-linux:
     needs: [changes, clang-format]
-    runs-on: ubuntu-latest
+    # LLVM 21's prebuilt lld-link needs libxml2.so.2, which Ubuntu 26.04 no longer has.
+    runs-on: ubuntu-24.04
 
     if: >-
       always() &&
@@ -255,11 +256,12 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.xwin
-          key: xwin-splat-0.9.0
+          key: xwin-splat-0.9.0-sdk-10.0.22621-crt-14.44.17.14
 
       - name: Fetch the Windows SDK and CRT
         if: steps.xwin-splat-cache.outputs.cache-hit != 'true'
-        run: xwin --accept-license --temp splat --output "$HOME/.xwin"
+        # xwin 0.9.0 can't find the x86_64 headers of the newest SDK (10.0.26100).
+        run: xwin --accept-license --temp --sdk-version 10.0.22621 --crt-version 14.44.17.14 splat --output "$HOME/.xwin"
 
       - name: Restore vcpkg binary cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -275,7 +277,8 @@ jobs:
 
   clang-tidy:
     needs: [changes, clang-format]
-    runs-on: windows-latest
+    # The VS 2026 images' STL requires Clang 22 (STL1000).
+    runs-on: windows-2022
 
     if: >-
       always() &&
@@ -302,11 +305,13 @@ jobs:
 
       - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
         with:
-          # VS 2026 STL on the windows-latest image requires Clang 20 or newer (STL1000).
+          # The VS 2022 STL requires Clang 19 or newer (STL1000).
           version: "21"
 
       - name: Setup vcpkg
         uses: ./.github/actions/setup-vcpkg
+        with:
+          cache-prefix: vcpkg-tidy-vs2022
 
       - name: Configure
         uses: lukka/run-cmake@5d55ea7949e25f69f0ecb516d8d572297e03a956 # v10.9
