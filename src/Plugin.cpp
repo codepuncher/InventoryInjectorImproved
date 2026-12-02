@@ -7,6 +7,7 @@
 #include "I4Hook.h"
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InvalidateMemo.h"
+#include "ListStepProbe.h"
 #include "PluginAPI.h"
 #include "TrampolineBudget.h"
 
@@ -84,6 +85,7 @@ public:
 
 		InventoryInjectorImproved::I4Hook::Inject(menu->uiMovie.get(), setterPath);
 		InventoryInjectorImproved::InvalidateListFix::Install(menu->uiMovie.get());
+		InventoryInjectorImproved::ListStepProbe::Install(menu->uiMovie.get());
 		InventoryInjectorImproved::InvalidateMemo::Install(menu->uiMovie.get());
 		return RE::BSEventNotifyControl::kContinue;
 	}

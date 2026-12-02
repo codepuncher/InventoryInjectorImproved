@@ -4,6 +4,8 @@
 #include <utility>
 
 #ifdef I5_FRAME_PROBE
+#	include "FrameSpike.h"
+
 #	include <chrono>
 
 #	include <spdlog/spdlog.h>
@@ -21,6 +23,8 @@ namespace InventoryInjectorImproved::FrameProbe
 	void NoteRefresh(const char* a_menu, std::uint32_t a_count);
 
 	void NoteProcessList(std::int64_t a_totalUs, std::int64_t a_i4Us);
+
+	void NoteListStep(ListStep a_step, std::int64_t a_microseconds);
 
 	namespace detail
 	{

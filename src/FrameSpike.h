@@ -108,6 +108,23 @@ namespace InventoryInjectorImproved
 		}
 	};
 
+	enum class ListStep : std::uint8_t
+	{
+		InvalidateData,
+		Proc0,
+		Proc1,
+		Proc2,
+		Proc3,
+		RequestItemInfo,
+		ProcessEntry,
+		UpdateList,
+	};
+
+	inline constexpr std::size_t kListStepCount = static_cast<std::size_t>(ListStep::UpdateList) + 1;
+	inline constexpr std::size_t kListProcSteps = 4;
+
+	inline constexpr std::array<std::string_view, kListStepCount> kListStepNames{ "inv", "p0", "p1", "p2", "p3", "rq", "pe", "upd" };
+
 	class BucketClock
 	{
 	public:
@@ -173,6 +190,7 @@ namespace InventoryInjectorImproved
 		TimedCalls                              plist;
 		double                                  plistI4Ms{ 0.0 };
 		std::array<std::uint32_t, kBucketCount> offThread{};
+		std::array<TimedCalls, kListStepCount>  steps{};
 
 		void Add(const FrameRecord& a_other)
 		{
@@ -184,6 +202,9 @@ namespace InventoryInjectorImproved
 			invld.Add(a_other.invld);
 			plist.Add(a_other.plist);
 			plistI4Ms += a_other.plistI4Ms;
+			for (std::size_t i = 0; i < kListStepCount; ++i) {
+				steps[i].Add(a_other.steps[i]);
+			}
 		}
 	};
 
@@ -330,6 +351,15 @@ namespace InventoryInjectorImproved
 			t.invld.TotalCount(), perCall(t.invld.TotalMs(), t.invld.TotalCount()), calls(t.invld),
 			t.plist.TotalCount(), perCall(t.plist.TotalMs(), t.plist.TotalCount()), perCall(t.plistI4Ms, t.plist.TotalCount()), calls(t.plist),
 			at(p.bucketMs, Bucket::Message), at(p.bucketMs, Bucket::Advance), at(p.bucketMs, Bucket::Display), OutsideMs(p));
+		if (std::ranges::any_of(t.steps, [](const TimedCalls& a_step) { return a_step.TotalCount() != 0; })) {
+			line += " | list";
+			for (std::size_t i = 0; i < kListStepCount; ++i) {
+				if (t.steps[i].TotalCount() != 0) {
+					line += std::format(" {} {}x {:.1f}", kListStepNames[i], t.steps[i].TotalCount(), t.steps[i].TotalMs());
+				}
+			}
+			line += " ms";
+		}
 		if (std::ranges::any_of(t.offThread, [](std::uint32_t a_n) { return a_n != 0; })) {
 			line += std::format(" | offthread {}", counts(t.offThread));
 		}

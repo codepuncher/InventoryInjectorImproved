@@ -17,6 +17,7 @@ using InventoryInjectorImproved::BurstTracker;
 using InventoryInjectorImproved::FormatBurst;
 using InventoryInjectorImproved::FrameRecord;
 using InventoryInjectorImproved::FrameRing;
+using InventoryInjectorImproved::ListStep;
 using InventoryInjectorImproved::OutsideMs;
 
 namespace
@@ -25,6 +26,7 @@ namespace
 	constexpr auto kMessage = static_cast<std::size_t>(Bucket::Message);
 	constexpr auto kAdvance = static_cast<std::size_t>(Bucket::Advance);
 	constexpr auto kDisplay = static_cast<std::size_t>(Bucket::Display);
+	constexpr auto kRequestItemInfo = static_cast<std::size_t>(ListStep::RequestItemInfo);
 
 	FrameRecord Frame(double a_ms)
 	{
@@ -229,6 +231,7 @@ TEST_CASE("BurstTracker sums bucket and call totals", "[frameprobe]")
 		f.bucketMs[kMessage] = 2.0;
 		f.invld.Add(Bucket::Message, 20.0);
 		f.offThread[kAdvance] = 1;
+		f.steps[kRequestItemInfo].Add(Bucket::Message, 5.0);
 		tracker.OnFrame(f);
 	}
 	std::optional<BurstSummary> summary;
@@ -240,6 +243,8 @@ TEST_CASE("BurstTracker sums bucket and call totals", "[frameprobe]")
 	CHECK(summary->totals.invld.TotalCount() == 2);
 	CHECK_THAT(summary->totals.invld.TotalMs(), WithinAbs(40.0, 1e-9));
 	CHECK(summary->totals.offThread[kAdvance] == 2);
+	CHECK(summary->totals.steps[kRequestItemInfo].TotalCount() == 2);
+	CHECK_THAT(summary->totals.steps[kRequestItemInfo].TotalMs(), WithinAbs(10.0, 1e-9));
 }
 
 TEST_CASE("BurstTracker Reset drops the open burst", "[frameprobe]")
@@ -317,12 +322,18 @@ TEST_CASE("FormatBurst prints the summary line", "[frameprobe]")
 	CHECK(line.starts_with("I5 frameprobe [Container] N=922 refreshes=170 frames=176 | base 33.0 avg 141.2 peak 168.6 ms"));
 	CHECK(line.find("invld 170x 23.0/call (msg 170 adv 0 disp 0 out 0)") != std::string::npos);
 	CHECK(line.find("offthread") == std::string::npos);
+	CHECK(line.find(" | list") == std::string::npos);
 
 	s.baselineMs.reset();
 	s.totals.offThread[kAdvance] = 3;
+	s.totals.steps[static_cast<std::size_t>(ListStep::InvalidateData)].Add(Bucket::Message, 228.0);
+	s.totals.steps[static_cast<std::size_t>(ListStep::Proc0)].Add(Bucket::Message, 150.5);
+	for (int i = 0; i < 4; ++i) {
+		s.totals.steps[kRequestItemInfo].Add(Bucket::Message, 7.0);
+	}
 	const std::string noBase = FormatBurst(s);
 	CHECK(noBase.find("base n/a") != std::string::npos);
-	CHECK(noBase.ends_with(" | offthread msg 0 adv 3 disp 0 out 0"));
+	CHECK(noBase.ends_with(" | list inv 1x 228.0 p0 1x 150.5 rq 4x 28.0 ms | offthread msg 0 adv 3 disp 0 out 0"));
 }
 
 TEST_CASE("BurstTracker takes a fresh baseline when a different menu opens a burst", "[frameprobe]")
