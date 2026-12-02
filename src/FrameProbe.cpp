@@ -260,6 +260,15 @@ namespace InventoryInjectorImproved::FrameProbe
 		s.current.plistI4Ms += static_cast<double>(a_i4Us) / 1000.0;
 	}
 
+	void NoteListStep(ListStep a_step, std::int64_t a_microseconds)
+	{
+		if (!DebugOn() || !OnMainThread()) {
+			return;
+		}
+		auto& s = State();
+		s.current.steps.at(static_cast<std::size_t>(a_step)).Add(s.buckets.Current(), static_cast<double>(a_microseconds) / 1000.0);
+	}
+
 	namespace detail
 	{
 		void NoteInvalidateListData(std::int64_t a_microseconds)

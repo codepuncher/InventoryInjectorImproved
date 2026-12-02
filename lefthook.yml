@@ -43,10 +43,11 @@ pre-commit:
       glob:
         - "src/*.cpp"
         - "src/**/*.cpp"
-      # FrameProbe.cpp only compiles under I5_FRAME_PROBE, which build/release-linux leaves off;
-      # CI tidies it separately through the tidy-windows preset.
+      # The probe sources only compile under I5_FRAME_PROBE, which build/release-linux leaves off;
+      # CI tidies them separately through the tidy-windows preset.
       exclude:
         - "src/FrameProbe.cpp"
+        - "src/ListStepProbe.cpp"
       run: clang-tidy -p build/tidy-linux --warnings-as-errors='*' {staged_files}
       fail_text: "clang-tidy reported issues (run ./scripts/build.sh first if build/tidy-linux is missing)"
     shellcheck:
