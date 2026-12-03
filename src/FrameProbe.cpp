@@ -3,6 +3,7 @@
 #include "FrameProbe.h"
 
 #include "FrameSpike.h"
+#include "PerkEntryProbe.h"
 
 #include <atomic>
 #include <utility>
@@ -239,6 +240,8 @@ namespace InventoryInjectorImproved::FrameProbe
 		MenuHooks<RE::CraftingMenu>::Install(RE::VTABLE_CraftingMenu[0]);
 		MenuHooks<RE::MagicMenu>::Install(RE::VTABLE_MagicMenu[0]);
 		logger::info("FrameProbe: hooked message/advance/display on 6 menus");
+
+		PerkEntryProbe::Install();
 	}
 
 	void NoteRefresh(const char* a_menu, std::uint32_t a_count)
@@ -260,13 +263,13 @@ namespace InventoryInjectorImproved::FrameProbe
 		s.current.plistI4Ms += static_cast<double>(a_i4Us) / 1000.0;
 	}
 
-	void NoteListStep(ListStep a_step, std::int64_t a_microseconds)
+	void NoteListStep(ListStep a_step, std::int64_t a_nanoseconds)
 	{
 		if (!DebugOn() || !OnMainThread()) {
 			return;
 		}
 		auto& s = State();
-		s.current.steps.at(static_cast<std::size_t>(a_step)).Add(s.buckets.Current(), static_cast<double>(a_microseconds) / 1000.0);
+		s.current.steps.at(static_cast<std::size_t>(a_step)).Add(s.buckets.Current(), static_cast<double>(a_nanoseconds) / 1'000'000.0);
 	}
 
 	namespace detail

@@ -331,9 +331,11 @@ TEST_CASE("FormatBurst prints the summary line", "[frameprobe]")
 	for (int i = 0; i < 4; ++i) {
 		s.totals.steps[kRequestItemInfo].Add(Bucket::Message, 7.0);
 	}
+	s.totals.steps[static_cast<std::size_t>(ListStep::ItemInfoCallback)].Add(Bucket::Message, 2.0);
+	s.totals.steps[static_cast<std::size_t>(ListStep::PerkEntry)].Add(Bucket::Message, 19.5);
 	const std::string noBase = FormatBurst(s);
 	CHECK(noBase.find("base n/a") != std::string::npos);
-	CHECK(noBase.ends_with(" | list inv 1x 228.0 p0 1x 150.5 rq 4x 28.0 ms | offthread msg 0 adv 3 disp 0 out 0"));
+	CHECK(noBase.ends_with(" | list inv 1x 228.0 p0 1x 150.5 rq 4x 28.0 cb 1x 2.0 perk 1x 19.5 ms | offthread msg 0 adv 3 disp 0 out 0"));
 }
 
 TEST_CASE("BurstTracker takes a fresh baseline when a different menu opens a burst", "[frameprobe]")
