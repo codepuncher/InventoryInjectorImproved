@@ -3,6 +3,7 @@
 #include "ListStepProbe.h"
 
 #include "FrameProbe.h"
+#include "PerkEntryProbe.h"
 
 #include <algorithm>
 #include <span>
@@ -38,8 +39,8 @@ namespace InventoryInjectorImproved::ListStepProbe
 			}
 			const auto t0 = std::chrono::steady_clock::now();
 			InvokeOriginal(a_original, a_params);
-			const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
-			FrameProbe::NoteListStep(a_step, us);
+			const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
+			FrameProbe::NoteListStep(a_step, ns);
 		}
 
 		class StepTimer : public RE::GFxFunctionHandler
@@ -49,7 +50,16 @@ namespace InventoryInjectorImproved::ListStepProbe
 				_original(std::move(a_original)), _step(a_step)
 			{}
 
-			void Call(Params& a_params) override { TimedInvoke(_original, a_params, _step); }
+			void Call(Params& a_params) override
+			{
+				if (_step != ListStep::RequestItemInfo) {
+					TimedInvoke(_original, a_params, _step);
+
+					return;
+				}
+				const PerkEntryProbe::RequestScope scope;
+				TimedInvoke(_original, a_params, _step);
+			}
 
 		private:
 			RE::GFxValue _original;
@@ -116,6 +126,7 @@ namespace InventoryInjectorImproved::ListStepProbe
 					continue;
 				}
 				Wrap(a_movie, processor, "_requestItemInfo", ListStep::RequestItemInfo);
+				Wrap(a_movie, processor, "updateItemInfo", ListStep::ItemInfoCallback);
 				Wrap(a_movie, processor, "processEntry", ListStep::ProcessEntry);
 			}
 		}

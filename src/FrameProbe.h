@@ -24,7 +24,7 @@ namespace InventoryInjectorImproved::FrameProbe
 
 	void NoteProcessList(std::int64_t a_totalUs, std::int64_t a_i4Us);
 
-	void NoteListStep(ListStep a_step, std::int64_t a_microseconds);
+	void NoteListStep(ListStep a_step, std::int64_t a_nanoseconds);
 
 	namespace detail
 	{
