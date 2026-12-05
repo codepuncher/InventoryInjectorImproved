@@ -20,6 +20,8 @@ namespace InventoryInjectorImproved::FrameProbe
 	 */
 	void Install();
 
+	[[nodiscard]] bool OnMainThread();
+
 	void NoteRefresh(const char* a_menu, std::uint32_t a_count);
 
 	void NoteProcessList(std::int64_t a_totalUs, std::int64_t a_i4Us);
