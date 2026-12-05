@@ -49,6 +49,7 @@ if(PLUGIN_TESTS_ONLY)
         test/ConsoleCommandTests.cpp
         test/CacheFingerprintTests.cpp
         test/FrameSpikeTests.cpp
+        test/PerkTallyTests.cpp
         test/CategoryFlagsTests.cpp
         test/InvalidateFingerprintTests.cpp
         test/SkyUIConfigTests.cpp)

@@ -58,11 +58,7 @@ namespace InventoryInjectorImproved::FrameProbe
 				return;
 			}
 			logger::debug("{}", FormatBurst(*a_summary));
-		}
-
-		bool OnMainThread()
-		{
-			return std::this_thread::get_id() == State().mainThread.load(std::memory_order_relaxed);
+			PerkEntryProbe::LogBurst();
 		}
 
 		bool ShouldTime(Bucket a_source)
@@ -172,6 +168,7 @@ namespace InventoryInjectorImproved::FrameProbe
 
 		void ResetState(ProbeState& a_s)
 		{
+			PerkEntryProbe::ClearTallies();
 			a_s.burst.Reset();
 			a_s.ring.Clear();
 			a_s.lastFrame = clock::time_point{};
@@ -200,12 +197,17 @@ namespace InventoryInjectorImproved::FrameProbe
 			frame.bucketMs = s.buckets.TakeTotals();
 			std::ranges::transform(s.offThread, frame.offThread.begin(), [](auto& a_n) { return a_n.exchange(0, std::memory_order_relaxed); });
 			if (previous.time_since_epoch().count() == 0) {
+				PerkEntryProbe::ClearTallies();
+
 				return;
 			}
 
 			frame.frameMs = std::chrono::duration<double, std::milli>(now - previous).count();
 			s.ring.Push(frame.frameMs);
 			LogSummary(s.burst.OnFrame(frame));
+			if (!s.burst.IsOpen()) {
+				PerkEntryProbe::ClearTallies();
+			}
 		}
 
 		void Update(RE::Main* a_main, float a_delta)
@@ -242,6 +244,11 @@ namespace InventoryInjectorImproved::FrameProbe
 		logger::info("FrameProbe: hooked message/advance/display on 6 menus");
 
 		PerkEntryProbe::Install();
+	}
+
+	bool OnMainThread()
+	{
+		return std::this_thread::get_id() == State().mainThread.load(std::memory_order_relaxed);
 	}
 
 	void NoteRefresh(const char* a_menu, std::uint32_t a_count)

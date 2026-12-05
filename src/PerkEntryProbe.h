@@ -4,6 +4,10 @@ namespace InventoryInjectorImproved::PerkEntryProbe
 {
 	void Install();
 
+	void LogBurst();
+
+	void ClearTallies();
+
 	class RequestScope
 	{
 	public:
