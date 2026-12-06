@@ -107,7 +107,7 @@ Tests live in `test/` and use [Catch2](https://github.com/catchorg/Catch2). Only
 Prerequisites:
 
 - `go install github.com/evilmartians/lefthook@latest`
-- `clang-format` (part of LLVM, already required for development)
+- `clang-format` at the major version in `.clang-format-version` (part of LLVM, already required for development)
 - `clang-tidy` (part of LLVM, already required for development)
 - `cmake-format` (`sudo pacman -S cmake-format` on Arch/CachyOS; `pip install cmakelang` elsewhere)
 - `shellcheck` (`sudo pacman -S shellcheck` on Arch/CachyOS)
