@@ -24,7 +24,7 @@ pre-commit:
         - "test/*.h"
         - "test/**/*.cpp"
         - "test/**/*.h"
-      run: clang-format -i {staged_files}
+      run: ./scripts/clang-format.sh -i {staged_files}
       stage_fixed: true
     cmake-format:
       glob:
