@@ -11,16 +11,24 @@ on:
       - 'dprint.json'
       - 'lefthook.yml'
       - '.github/workflows/lint.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'README.md'
+      - 'docs/**/*.md'
+      - 'dprint.json'
+      - '.github/workflows/lint.yml'
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
   group: lint-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   shellcheck:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -37,8 +45,6 @@ jobs:
 
     permissions:
       contents: read
-      checks: write
-      pull-requests: write
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,6 +53,20 @@ jobs:
         uses: dprint/check@84bad67496489d795764b52b60d0667746b2961f # v2.7
         with:
           args: README.md 'docs/**/*.md'
+          cache: true
+          cache-save: ${{ github.ref_name == github.event.repository.default_branch }}
+
+  prose:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Annotate markdown prose
         uses: vale-cli/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # 3.0.0
