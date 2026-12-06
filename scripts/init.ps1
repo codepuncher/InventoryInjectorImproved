@@ -26,18 +26,17 @@ if (-not $ModName) {
     $ModName = Read-Host "Mod name — PascalCase (e.g. BetterJumping)"
 }
 
-$ModNameLower = $ModName.ToLower() -replace '_', '-'
-
-if ($ModNameLower -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') {
-    Write-Error "Error: mod name '$ModName' is not valid.`n  After lowercasing it must match ^[a-z0-9]+(-[a-z0-9]+)*$`n  Use only letters, digits, and hyphens (e.g. BetterJumping)"
+$MOD_NAME_LOWER = $ModName.ToLower() -replace '_', '-'
+if ($MOD_NAME_LOWER -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') {
+    Write-Error "Error: mod name '${ModName}' is not valid.`n  After lowercasing it must match ^[a-z0-9]+(-[a-z0-9]+)*$`n  Use only letters, digits, and hyphens (e.g. BetterJumping)"
     exit 1
 }
 
-$Placeholder      = "ExampleMod"
-$PlaceholderLower = "examplemod"
-$PlaceholderAuthor = "Author"
+$PLACEHOLDER = 'ExampleMod'
+$PLACEHOLDER_LOWER = 'examplemod'
+$PLACEHOLDER_AUTHOR = 'Author'
 
-$Files = @(
+$FILES = @(
     "CMakeLists.txt",
     "src\Plugin.cpp",
     "vcpkg.json",
@@ -46,16 +45,16 @@ $Files = @(
 )
 
 Write-Host "Renaming placeholders..."
-foreach ($File in $Files) {
-    if (Test-Path $File) {
-        $Content = Get-Content $File -Raw
-        $Content = $Content `
-            -replace [regex]::Escape($PlaceholderLower), $ModNameLower `
-            -replace [regex]::Escape($Placeholder), $ModName `
-            -replace [regex]::Escape($PlaceholderAuthor), $AuthorName
-        Set-Content $File -Value $Content -NoNewline -Encoding utf8
+foreach ($FILE in $FILES) {
+    if (Test-Path $FILE) {
+        $CONTENT = Get-Content $FILE -Raw
+        $CONTENT = $CONTENT `
+            -replace [regex]::Escape($PLACEHOLDER_LOWER), $MOD_NAME_LOWER `
+            -replace [regex]::Escape($PLACEHOLDER), $ModName `
+            -replace [regex]::Escape($PLACEHOLDER_AUTHOR), $AuthorName
+        Set-Content $FILE -Value $CONTENT -NoNewline -Encoding utf8
     } else {
-        Write-Warning "  warning: $File not found, skipping"
+        Write-Warning "  warning: ${FILE} not found, skipping"
     }
 }
 
@@ -91,7 +90,7 @@ if (-not (Test-Path ".env")) {
 }
 
 Write-Host ""
-Write-Host "Done. Project set up as '$ModName' by '$AuthorName'"
+Write-Host "Done. Project set up as '${ModName}' by '${AuthorName}'"
 Write-Host ""
 Write-Host "Next steps:"
 Write-Host "  1. Edit .env with your Skyrim paths"

@@ -9,26 +9,27 @@
 
 set -euo pipefail
 
-usage="Usage: ./scripts/deploy.sh [--probe]"
+USAGE='Usage: ./scripts/deploy.sh [--probe]'
 
-build_preset="deploy"
-build_desc="release"
+BUILD_PRESET='deploy'
+BUILD_DESC='release'
 
 while [[ $# -gt 0 ]]; do
-    case "$1" in
+    case "${1}" in
         -h|--help)
-            echo "$usage"
+            echo "${USAGE}"
             exit 0 ;;
         --probe)
-            build_preset="deploy-probe"
-            build_desc="frame probe"
+            BUILD_PRESET='deploy-probe'
+            BUILD_DESC='frame probe'
             shift ;;
         *)
-            echo "Error: unknown option: $1" >&2
-            echo "$usage" >&2
+            echo "Error: unknown option: ${1}" >&2
+            echo "${USAGE}" >&2
             exit 1 ;;
     esac
 done
+readonly BUILD_PRESET BUILD_DESC
 
 if [[ ! -f "CMakeLists.txt" ]]; then
     echo "Error: must be run from the project root (e.g. ./scripts/deploy.sh)" >&2
@@ -48,8 +49,8 @@ if [[ -z "${SKYRIM_MODS_FOLDER:-}" && -z "${SKYRIM_FOLDER:-}" ]]; then
     exit 1
 fi
 
-echo "Building and deploying (${build_desc})"
-cmake --workflow --preset "$build_preset"
+echo "Building and deploying (${BUILD_DESC})"
+cmake --workflow --preset "${BUILD_PRESET}"
 
 echo ""
-echo "Deploy complete (${build_desc})"
+echo "Deploy complete (${BUILD_DESC})"
