@@ -64,7 +64,6 @@ if(PLUGIN_TESTS_ONLY)
 
 else()
 
-    # Auto-init submodules if inside a git repo (self-heals if user skipped init.sh)
     find_package(Git QUIET)
     if(GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
         execute_process(
