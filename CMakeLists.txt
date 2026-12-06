@@ -52,7 +52,8 @@ if(PLUGIN_TESTS_ONLY)
         test/PerkTallyTests.cpp
         test/CategoryFlagsTests.cpp
         test/InvalidateFingerprintTests.cpp
-        test/SkyUIConfigTests.cpp)
+        test/SkyUIConfigTests.cpp
+        test/WornConditionCacheTests.cpp)
 
     target_include_directories(${PROJECT_NAME}Tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
@@ -142,7 +143,9 @@ else()
         src/KeywordFill.cpp
         src/InvalidateListFix.cpp
         src/InvalidateMemo.cpp
+        src/ItemCardPass.cpp
         src/PluginAPI.cpp
+        src/WornConditionHook.cpp
         "${CMAKE_CURRENT_BINARY_DIR}/src/version.rc"
         USE_ADDRESS_LIBRARY)
 

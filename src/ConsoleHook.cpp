@@ -6,7 +6,8 @@
 #include "Features.h"
 #include "I4Hook.h"
 #include "InvalidateListFix.h"
-#include "InvalidateMemo.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "WornConditionHook.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 
 #include <bit>
 #include <cstdint>
@@ -108,11 +109,13 @@ namespace InventoryInjectorImproved::ConsoleHook
 				return;
 			case Console::Action::kVerifyOn:
 				InvalidateListFix::SetVerify(true);
-				Print("I5: InvalidateListData verify ON (asserting O(N+C) flags match vanilla -> InventoryInjectorImproved.log)");
+				WornConditionHook::SetVerify(true);
+				Print("I5: verify ON (InvalidateListData flags and worn-gear answers checked against vanilla -> InventoryInjectorImproved.log)");
 				return;
 			case Console::Action::kVerifyOff:
 				InvalidateListFix::SetVerify(false);
-				Print("I5: InvalidateListData verify OFF (fast path)");
+				WornConditionHook::SetVerify(false);
+				Print("I5: verify OFF (fast path)");
 				return;
 			case Console::Action::kDisableCache:
 				I4Hook::SetBypass(true);
