@@ -6,7 +6,7 @@
 set -euo pipefail
 
 if [[ ! -f "CMakeLists.txt" ]]; then
-    echo "Error: must be run from the project root (e.g. ./scripts/build.sh)"
+    echo "Error: must be run from the project root (e.g. ./scripts/build.sh)" >&2
     exit 1
 fi
 
