@@ -120,12 +120,16 @@ namespace InventoryInjectorImproved
 		PerkEntry,
 		ProcessEntry,
 		UpdateList,
+		SubUserEvent,
+		CraftConfirm,
+		SubList,
+		SubItemCard,
 	};
 
-	inline constexpr std::size_t kListStepCount = static_cast<std::size_t>(ListStep::UpdateList) + 1;
+	inline constexpr std::size_t kListStepCount = static_cast<std::size_t>(ListStep::SubItemCard) + 1;
 	inline constexpr std::size_t kListProcSteps = 4;
 
-	inline constexpr std::array<std::string_view, kListStepCount> kListStepNames{ "inv", "p0", "p1", "p2", "p3", "rq", "cb", "perk", "pe", "upd" };
+	inline constexpr std::array<std::string_view, kListStepCount> kListStepNames{ "inv", "p0", "p1", "p2", "p3", "rq", "cb", "perk", "pe", "upd", "sev", "ccb", "slist", "scard" };
 
 	class BucketClock
 	{

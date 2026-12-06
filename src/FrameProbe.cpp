@@ -2,6 +2,7 @@
 
 #include "FrameProbe.h"
 
+#include "CraftingSubMenuProbe.h"
 #include "FrameSpike.h"
 #include "PerkEntryProbe.h"
 
@@ -244,6 +245,7 @@ namespace InventoryInjectorImproved::FrameProbe
 		logger::info("FrameProbe: hooked message/advance/display on 6 menus");
 
 		PerkEntryProbe::Install();
+		CraftingSubMenuProbe::Install();
 	}
 
 	bool OnMainThread()
