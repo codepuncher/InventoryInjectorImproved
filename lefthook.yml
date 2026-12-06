@@ -2,13 +2,13 @@ commit-msg:
   commands:
     conventional-commit:
       run: |
-        msg=$(head -n1 "{1}")
-        pattern='^(feat|fix|chore|refactor)(\([^()\s]+\))?!?: .+'
-        if ! echo "$msg" | grep -Pq "$pattern"; then
+        MSG=$(head -n1 "{1}")
+        PATTERN='^(feat|fix|chore|refactor)(\([^()\s]+\))?!?: .+'
+        if ! echo "${MSG}" | grep -Pq "${PATTERN}"; then
           echo "Commit message must follow Conventional Commits format."
           echo "Allowed types: feat, fix, chore, refactor"
           echo "Examples: feat: add hook, fix(ci): correct preset, chore(cmake): bump version"
-          echo "Got: $msg"
+          echo "Got: ${MSG}"
           exit 1
         fi
 
@@ -37,7 +37,7 @@ pre-commit:
       run: if grep -IPrn '\s+$' {staged_files}; then exit 1; fi; exit 0
       fail_text: "Trailing whitespace found"
     check-eof-newline:
-      run: for f in {staged_files}; do grep -qI '' "$f" && [ -s "$f" ] && [ "$(tail -c1 "$f" | wc -l)" -eq 0 ] && echo "$f missing newline at EOF" && exit 1; done; exit 0
+      run: for F in {staged_files}; do grep -qI '' "${F}" && [ -s "${F}" ] && [ "$(tail -c1 "${F}" | wc -l)" -eq 0 ] && echo "${F} missing newline at EOF" && exit 1; done; exit 0
       fail_text: "File(s) missing newline at end of file"
     clang-tidy:
       glob:

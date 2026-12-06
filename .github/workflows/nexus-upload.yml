@@ -48,12 +48,12 @@ jobs:
         run: |
           TAG="$(git tag --points-at HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)"
           VERSION="${TAG#v}"
-          VERSION="${VERSION:-$INPUT_VERSION}"
+          VERSION="${VERSION:-${INPUT_VERSION}}"
           if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Error: version must be X.Y.Z without 'v' prefix; test builds don't go to Nexus" >&2
             exit 1
           fi
-          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "value=${VERSION}" >> "${GITHUB_OUTPUT}"
 
       - name: Compute cliff range
         id: range
@@ -62,10 +62,10 @@ jobs:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           PREV="$(git describe --abbrev=0 --tags --match 'v[0-9]*' --exclude 'v*-*' "v${VERSION}^" 2>/dev/null || echo "")"
-          if [[ -n "$PREV" ]]; then
-            echo "value=${PREV}..v${VERSION}" >> "$GITHUB_OUTPUT"
+          if [[ -n "${PREV}" ]]; then
+            echo "value=${PREV}..v${VERSION}" >> "${GITHUB_OUTPUT}"
           else
-            echo "value=v${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "value=v${VERSION}" >> "${GITHUB_OUTPUT}"
           fi
 
       - name: Generate release notes
@@ -85,34 +85,34 @@ jobs:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           NAME="$(grep -oP 'PROPERTIES OUTPUT_NAME \K[\w-]+' CMakeLists.txt)"
-          if [[ -z "$NAME" ]]; then
+          if [[ -z "${NAME}" ]]; then
             echo "Error: failed to extract OUTPUT_NAME from CMakeLists.txt" >&2
             exit 1
           fi
           ZIP="dist/${NAME}-${VERSION}.zip"
           DOWNLOADED=false
-          for i in {1..6}; do
-            if gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "${NAME}-${VERSION}.zip" --dir dist/; then
+          for ATTEMPT in {1..6}; do
+            if gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" --pattern "${NAME}-${VERSION}.zip" --dir dist/; then
               DOWNLOADED=true
               break
             fi
-            if [[ $i -lt 6 ]]; then
+            if [[ ${ATTEMPT} -lt 6 ]]; then
               echo "Asset not yet available, retrying in 10s..." >&2
               sleep 10
             fi
           done
-          if [[ "$DOWNLOADED" != "true" ]]; then
+          if [[ "${DOWNLOADED}" != "true" ]]; then
             echo "Error: asset download failed after all retries" >&2
             exit 1
           fi
-          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "zip=${ZIP}" >> "${GITHUB_OUTPUT}"
 
       - name: Check display name
         shell: bash
         env:
           DISPLAY_NAME: ${{ vars.NEXUSMODS_DISPLAY_NAME }}
         run: |
-          if [[ -z "$DISPLAY_NAME" ]]; then
+          if [[ -z "${DISPLAY_NAME}" ]]; then
             echo "Error: environment variable NEXUSMODS_DISPLAY_NAME is not set in the nexus environment" >&2
             exit 1
           fi
@@ -122,7 +122,7 @@ jobs:
         env:
           MOD_ID: ${{ secrets.NEXUSMODS_MOD_ID }}
         run: |
-          if [[ -z "$MOD_ID" ]]; then
+          if [[ -z "${MOD_ID}" ]]; then
             echo "Error: environment secret NEXUSMODS_MOD_ID is not set in the nexus environment" >&2
             exit 1
           fi
@@ -134,9 +134,9 @@ jobs:
           NOTES: ${{ steps.cliff.outputs.content }}
         run: |
           DELIM="$(dd if=/dev/urandom bs=15 count=1 status=none | base64)"
-          printf 'notes<<%s\n' "$DELIM" >> "$GITHUB_OUTPUT"
-          printf '%s\n' "${NOTES//## /}" >> "$GITHUB_OUTPUT"
-          printf '%s\n' "$DELIM" >> "$GITHUB_OUTPUT"
+          printf 'notes<<%s\n' "${DELIM}" >> "${GITHUB_OUTPUT}"
+          printf '%s\n' "${NOTES//## /}" >> "${GITHUB_OUTPUT}"
+          printf '%s\n' "${DELIM}" >> "${GITHUB_OUTPUT}"
 
       - name: Upload to Nexus Mods
         uses: Nexus-Mods/upload-action@c96019556046053aa26044b44396cd38929daf23 # v1.0.0-beta.10

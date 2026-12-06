@@ -107,7 +107,7 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ steps.version.outputs.value }}
-        run: bash scripts/package.sh --build-dir build/msvc "$VERSION"
+        run: bash scripts/package.sh --build-dir build/msvc "${VERSION}"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5

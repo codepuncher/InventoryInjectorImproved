@@ -10,23 +10,23 @@
 
 set -euo pipefail
 
-build_dir=""
-positional=()
+BUILD_DIR=''
+POSITIONAL=()
 while [[ $# -gt 0 ]]; do
-    case "$1" in
+    case "${1}" in
         --build-dir)
             if [[ -z "${2:-}" ]]; then
                 echo "Error: --build-dir requires a value"
                 exit 1
             fi
-            build_dir="$2"; shift 2 ;;
-        --*) echo "Error: unknown option: $1"; exit 1 ;;
-        *) positional+=("$1"); shift ;;
+            BUILD_DIR="${2}"; shift 2 ;;
+        --*) echo "Error: unknown option: ${1}"; exit 1 ;;
+        *) POSITIONAL+=("${1}"); shift ;;
     esac
 done
 
-if [[ ${#positional[@]} -gt 1 ]]; then
-    echo "Error: unexpected arguments: ${positional[*]:1}"
+if [[ ${#POSITIONAL[@]} -gt 1 ]]; then
+    echo "Error: unexpected arguments: ${POSITIONAL[*]:1}"
     exit 1
 fi
 
@@ -40,55 +40,54 @@ if ! command -v 7z &>/dev/null; then
     exit 1
 fi
 
-if [[ ${#positional[@]} -gt 0 ]]; then
-    version="${positional[0]}"
-elif git_tag=$(git describe --tags --exact-match --match 'v[0-9]*' --exclude 'v*-*' 2>/dev/null); then
-    version="${git_tag#v}"
+if [[ ${#POSITIONAL[@]} -gt 0 ]]; then
+    VERSION="${POSITIONAL[0]}"
+elif GIT_TAG=$(git describe --tags --exact-match --match 'v[0-9]*' --exclude 'v*-*' 2>/dev/null); then
+    VERSION="${GIT_TAG#v}"
 else
-    version="0.0.0"
+    VERSION='0.0.0'
 fi
 
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?(\+[a-zA-Z0-9.-]+)?$ ]]; then
-    echo "Error: invalid version '${version}' — expected X.Y.Z or X.Y.Z-pre or X.Y.Z+build"
+if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?(\+[a-zA-Z0-9.-]+)?$ ]]; then
+    echo "Error: invalid version '${VERSION}', expected X.Y.Z or X.Y.Z-pre or X.Y.Z+build"
     exit 1
 fi
 
-if [[ -z "$build_dir" ]]; then
+if [[ -z "${BUILD_DIR}" ]]; then
     echo "Building..."
-    cmake --preset release-linux -DI5_VERSION="${version%%[-+]*}"
+    cmake --preset release-linux -DI5_VERSION="${VERSION%%[-+]*}"
     cmake --build --preset release-linux
-    build_dir="build/release-linux"
+    BUILD_DIR='build/release-linux'
 fi
 
-project_name=$(grep -oP 'PROPERTIES OUTPUT_NAME \K[\w-]+' CMakeLists.txt || true)
-if [[ -z "$project_name" ]]; then
+PROJECT_NAME=$(grep -oP 'PROPERTIES OUTPUT_NAME \K[\w-]+' CMakeLists.txt || true)
+if [[ -z "${PROJECT_NAME}" ]]; then
     echo "Error: could not determine DLL name from CMakeLists.txt (OUTPUT_NAME not found)"
     exit 1
 fi
 
-mapfile -t dlls < <(find "$build_dir" -maxdepth 2 -type f -name "${project_name}.dll")
-if [[ ${#dlls[@]} -ne 1 ]]; then
-    echo "Error: expected exactly 1 DLL in ${build_dir}, found ${#dlls[@]}"
+mapfile -t DLLS < <(find "${BUILD_DIR}" -maxdepth 2 -type f -name "${PROJECT_NAME}.dll")
+if [[ ${#DLLS[@]} -ne 1 ]]; then
+    echo "Error: expected exactly 1 DLL in ${BUILD_DIR}, found ${#DLLS[@]}"
     exit 1
 fi
-dll="${dlls[0]}"
+DLL="${DLLS[0]}"
 
-name=$(basename "$dll" .dll)
-zip_name="dist/${name}-${version}.zip"
+ZIP_NAME="dist/${PROJECT_NAME}-${VERSION}.zip"
 
 mkdir -p dist
 
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+STAGING_DIR=$(mktemp -d)
+trap 'rm -rf "${STAGING_DIR}"' EXIT
 
-mkdir -p "$tmp/SKSE/Plugins"
-cp "$dll" "$tmp/SKSE/Plugins/"
-(cd "$tmp" && 7z a -tzip out.zip SKSE > /dev/null)
-mv "$tmp/out.zip" "$zip_name"
+mkdir -p "${STAGING_DIR}/SKSE/Plugins"
+cp "${DLL}" "${STAGING_DIR}/SKSE/Plugins/"
+(cd "${STAGING_DIR}" && 7z a -tzip out.zip SKSE > /dev/null)
+mv "${STAGING_DIR}/out.zip" "${ZIP_NAME}"
 
 echo ""
-echo "Package: ${zip_name}"
+echo "Package: ${ZIP_NAME}"
 
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    echo "zip=${zip_name}" >> "$GITHUB_OUTPUT"
+    echo "zip=${ZIP_NAME}" >> "${GITHUB_OUTPUT}"
 fi

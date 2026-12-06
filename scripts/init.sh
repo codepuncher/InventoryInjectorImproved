@@ -15,8 +15,8 @@ if [[ ! -f "CMakeLists.txt" ]]; then
 fi
 
 if [[ $# -ge 2 ]]; then
-    AUTHOR="$1"
-    MOD_NAME="$2"
+    AUTHOR="${1}"
+    MOD_NAME="${2}"
 else
     read -rp "Author name (e.g. YourName): " AUTHOR
     read -rp "Mod name — PascalCase (e.g. BetterJumping): " MOD_NAME
@@ -26,7 +26,7 @@ MOD_NAME_LOWER="${MOD_NAME_LOWER//_/-}"
 
 # Validate vcpkg-compatible name (lowercase letters, digits, hyphens only;
 # no trailing or consecutive hyphens)
-if [[ ! "$MOD_NAME_LOWER" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+if [[ ! "${MOD_NAME_LOWER}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
     echo "Error: mod name '${MOD_NAME}' is not valid."
     echo "  After lowercasing it must match ^[a-z0-9]+(-[a-z0-9]+)*$"
     echo "  Use only letters, digits, and hyphens (e.g. BetterJumping)"
@@ -38,7 +38,7 @@ PLACEHOLDER_LOWER="examplemod"
 PLACEHOLDER_AUTHOR="Author"
 
 # Escape |, &, \ in author for use as sed replacement string
-AUTHOR_ESC=$(printf '%s' "$AUTHOR" | sed 's/[|&\]/\\&/g')
+AUTHOR_ESC=$(printf '%s' "${AUTHOR}" | sed 's/[|&\]/\\&/g')
 
 echo "Renaming placeholders..."
 
@@ -49,15 +49,15 @@ FILES=(
     README.md
 )
 
-for file in "${FILES[@]}"; do
-    if [[ -f "$file" ]]; then
+for FILE in "${FILES[@]}"; do
+    if [[ -f "${FILE}" ]]; then
         sed -i \
             -e "s|${PLACEHOLDER_LOWER}|${MOD_NAME_LOWER}|g" \
             -e "s|${PLACEHOLDER}|${MOD_NAME}|g" \
             -e "s|${PLACEHOLDER_AUTHOR}|${AUTHOR_ESC}|g" \
-            "$file"
+            "${FILE}"
     else
-        echo "  warning: $file not found, skipping"
+        echo "  warning: ${FILE} not found, skipping"
     fi
 done
 

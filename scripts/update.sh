@@ -10,33 +10,32 @@ if [[ ! -f "CMakeLists.txt" ]]; then
 	exit 1
 fi
 
-submodule="lib/commonlibsse-ng"
-
-if [[ ! -e "${submodule}/.git" ]]; then
-	echo "Error: ${submodule} is not initialised (run: git submodule update --init)"
+SUBMODULE='lib/commonlibsse-ng'
+if [[ ! -e "${SUBMODULE}/.git" ]]; then
+	echo "Error: ${SUBMODULE} is not initialised (run: git submodule update --init)"
 	exit 1
 fi
 
 echo "Fetching CommonLibSSE-NG tags..."
-git -C "${submodule}" fetch --tags origin ng
+git -C "${SUBMODULE}" fetch --tags origin ng
 
-tag="${1:-$(git -C "${submodule}" for-each-ref --count=1 --sort=-v:refname --merged origin/ng --format='%(refname:short)' 'refs/tags/v[0-9]*')}"
-if [[ -z "${tag}" ]]; then
-	echo "Error: no release tag found on origin/ng in ${submodule}"
+TAG="${1:-$(git -C "${SUBMODULE}" for-each-ref --count=1 --sort=-v:refname --merged origin/ng --format='%(refname:short)' 'refs/tags/v[0-9]*')}"
+if [[ -z "${TAG}" ]]; then
+	echo "Error: no release tag found on origin/ng in ${SUBMODULE}"
 	exit 1
 fi
-if ! git -C "${submodule}" rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
-	echo "Error: tag '${tag}' not found in ${submodule}"
+if ! git -C "${SUBMODULE}" rev-parse --verify --quiet "refs/tags/${TAG}" >/dev/null; then
+	echo "Error: tag '${TAG}' not found in ${SUBMODULE}"
 	exit 1
 fi
 
-echo "Checking out CommonLibSSE-NG ${tag}..."
-git -C "${submodule}" checkout --quiet "refs/tags/${tag}"
-git -C "${submodule}" submodule update --init
+echo "Checking out CommonLibSSE-NG ${TAG}..."
+git -C "${SUBMODULE}" checkout --quiet "refs/tags/${TAG}"
+git -C "${SUBMODULE}" submodule update --init
 
 # CMake configure runs `git submodule update`, which resets an unstaged pin.
-git add "${submodule}"
+git add "${SUBMODULE}"
 
 echo ""
-echo "Submodule pinned to ${tag} and staged. Next step:"
-echo "  git commit -m 'chore(deps): update CommonLibSSE-NG to ${tag}'"
+echo "Submodule pinned to ${TAG} and staged. Next step:"
+echo "  git commit -m 'chore(deps): update CommonLibSSE-NG to ${TAG}'"
