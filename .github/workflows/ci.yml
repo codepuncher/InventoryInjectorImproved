@@ -154,8 +154,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Catch2 and Ninja
-        run: sudo apt-get update && sudo apt-get install -y catch2 ninja-build
+      - name: Install CMake and Ninja
+        uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
+
+      - name: Install Catch2
+        run: sudo apt-get update && sudo apt-get install -y catch2
 
       - name: Configure and Build Tests
         run: |
@@ -242,8 +245,8 @@ jobs:
           version: "21"
           directory: ${{ runner.temp }}/llvm
 
-      - name: Install Ninja
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Install CMake and Ninja
+        uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
 
       - name: Restore xwin binary cache
         id: xwin-cache

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 4.5)
 
 # Keeps a -D value from sticking to the build directory.
 set(I5_VERSION "${I5_VERSION}")
@@ -29,6 +29,7 @@ endforeach()
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 option(PLUGIN_TESTS_ONLY "Build unit tests instead of the plugin" OFF)
 option(I5_FRAME_PROBE "Build the per-frame spike probe (development diagnostics)" OFF)
