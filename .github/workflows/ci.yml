@@ -44,6 +44,7 @@ jobs:
               - 'test/**'
             format:
               - '.clang-format'
+              - '.clang-format-version'
             tidy:
               - '.clang-tidy'
             cmake:
@@ -76,14 +77,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Read clang-format version
+        id: version
+        run: echo "major=$(tr -d '[:space:]' < .clang-format-version)" >> "${GITHUB_OUTPUT}"
+
       - uses: jidicula/clang-format-action@66d8cc15d747754041095258163a80414bbf54ba # v4.19.0
         with:
-          clang-format-version: '22'
+          clang-format-version: ${{ steps.version.outputs.major }}
           check-path: src
 
       - uses: jidicula/clang-format-action@66d8cc15d747754041095258163a80414bbf54ba # v4.19.0
         with:
-          clang-format-version: '22'
+          clang-format-version: ${{ steps.version.outputs.major }}
           check-path: test
 
   test-windows:
