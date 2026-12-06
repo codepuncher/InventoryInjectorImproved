@@ -4,7 +4,7 @@
 
 ### All platforms
 - [Git](https://git-scm.com/)
-- [CMake](https://cmake.org/download/) 3.21+
+- [CMake](https://cmake.org/download/) 4.5+
 - [vcpkg](https://vcpkg.io/en/getting-started): ships as the `lib/vcpkg` submodule (cloned by `--recurse-submodules`)
 
 ### Linux
@@ -33,6 +33,7 @@ xwin splat --output ~/.xwin
 
 ### Windows
 - [Visual Studio 2022](https://visualstudio.microsoft.com/) with **Desktop development with C++**
+- Visual Studio's bundled CMake may be older than 4.5 and may come first on `PATH` in the Developer Command Prompt or Developer PowerShell for VS 2022, so check that `cmake --version` reports 4.5 or newer there, and if it doesn't, put a newer CMake ahead of it
 
 ## Getting started
 
