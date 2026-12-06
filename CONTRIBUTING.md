@@ -52,10 +52,10 @@ Copy `.env.example` to `.env` and set `SKYRIM_MODS_FOLDER` to your mod manager's
 
 ```bash
 # Vortex (Linux, Steam):
-export SKYRIM_MODS_FOLDER="$HOME/.local/share/Steam/steamapps/common/Vortex Mods/skyrimse"
+export SKYRIM_MODS_FOLDER="${HOME}/.local/share/Steam/steamapps/common/Vortex Mods/skyrimse"
 
 # MO2 (Linux):
-# export SKYRIM_MODS_FOLDER="$HOME/MO2/mods"
+# export SKYRIM_MODS_FOLDER="${HOME}/MO2/mods"
 ```
 
 #### 3. Build

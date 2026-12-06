@@ -269,7 +269,7 @@ jobs:
       - name: Fetch the Windows SDK and CRT
         if: steps.xwin-splat-cache.outputs.cache-hit != 'true'
         # xwin 0.9.0 can't find the x86_64 headers of the newest SDK (10.0.26100).
-        run: xwin --accept-license --temp --sdk-version 10.0.22621 --crt-version 14.44.17.14 splat --output "$HOME/.xwin"
+        run: xwin --accept-license --temp --sdk-version 10.0.22621 --crt-version 14.44.17.14 splat --output "${HOME}/.xwin"
 
       - name: Restore vcpkg binary cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -331,6 +331,6 @@ jobs:
       - name: Run clang-tidy
         shell: pwsh
         run: |
-          $files = Get-ChildItem -Path src -Include *.cpp -Recurse |
+          $FILES = Get-ChildItem -Path src -Include *.cpp -Recurse |
             Select-Object -ExpandProperty FullName
-          clang-tidy.exe -p build/tidy --warnings-as-errors='*' $files
+          clang-tidy.exe -p build/tidy --warnings-as-errors='*' $FILES
