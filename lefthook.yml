@@ -49,6 +49,7 @@ pre-commit:
         - "src/FrameProbe.cpp"
         - "src/ListStepProbe.cpp"
         - "src/PerkEntryProbe.cpp"
+        - "src/CraftingSubMenuProbe.cpp"
       run: clang-tidy -p build/tidy-linux --warnings-as-errors='*' {staged_files}
       fail_text: "clang-tidy reported issues (run ./scripts/build.sh first if build/tidy-linux is missing)"
     shellcheck:

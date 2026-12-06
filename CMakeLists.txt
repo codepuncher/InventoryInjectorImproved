@@ -163,7 +163,8 @@ else()
     target_precompile_headers(${PROJECT_NAME} PRIVATE src/PCH.h)
 
     if(I5_FRAME_PROBE)
-        target_sources(${PROJECT_NAME} PRIVATE src/FrameProbe.cpp src/ListStepProbe.cpp src/PerkEntryProbe.cpp)
+        target_sources(${PROJECT_NAME} PRIVATE src/FrameProbe.cpp src/ListStepProbe.cpp src/PerkEntryProbe.cpp
+                                               src/CraftingSubMenuProbe.cpp)
         target_compile_definitions(${PROJECT_NAME} PRIVATE I5_FRAME_PROBE)
     endif()
 
