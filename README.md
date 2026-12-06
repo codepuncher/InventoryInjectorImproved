@@ -26,6 +26,10 @@ no game data and ships no SWFs, so it has no file conflicts.
   so large inventories refresh faster.
 - **Skip redundant SkyUI refreshes:** when SkyUI's item list would refresh with the same items
   as its last refresh, I5 skips the redundant refresh, so I4 doesn't rebuild the icons again.
+- **Faster vendor purchases:** after buying from a vendor, or when opening a menu, Skyrim re-runs
+  your armor perk checks for every armor item in SkyUI's list. I5 asks each of those questions
+  once per list update and reuses the answer, cutting several hundred milliseconds from the freeze
+  with large inventories.
 
 ## Requirements
 
