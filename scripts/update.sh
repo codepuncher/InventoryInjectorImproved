@@ -6,13 +6,13 @@
 set -euo pipefail
 
 if [[ ! -f "CMakeLists.txt" ]]; then
-	echo "Error: must be run from the project root (e.g. ./scripts/update.sh)"
+	echo "Error: must be run from the project root (e.g. ./scripts/update.sh)" >&2
 	exit 1
 fi
 
 SUBMODULE='lib/commonlibsse-ng'
 if [[ ! -e "${SUBMODULE}/.git" ]]; then
-	echo "Error: ${SUBMODULE} is not initialised (run: git submodule update --init)"
+	echo "Error: ${SUBMODULE} is not initialised (run: git submodule update --init)" >&2
 	exit 1
 fi
 
@@ -21,11 +21,11 @@ git -C "${SUBMODULE}" fetch --tags origin ng
 
 TAG="${1:-$(git -C "${SUBMODULE}" for-each-ref --count=1 --sort=-v:refname --merged origin/ng --format='%(refname:short)' 'refs/tags/v[0-9]*')}"
 if [[ -z "${TAG}" ]]; then
-	echo "Error: no release tag found on origin/ng in ${SUBMODULE}"
+	echo "Error: no release tag found on origin/ng in ${SUBMODULE}" >&2
 	exit 1
 fi
 if ! git -C "${SUBMODULE}" rev-parse --verify --quiet "refs/tags/${TAG}" >/dev/null; then
-	echo "Error: tag '${TAG}' not found in ${SUBMODULE}"
+	echo "Error: tag '${TAG}' not found in ${SUBMODULE}" >&2
 	exit 1
 fi
 
