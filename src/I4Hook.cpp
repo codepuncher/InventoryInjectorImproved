@@ -434,12 +434,12 @@ namespace InventoryInjectorImproved::I4Hook
 		 */
 		struct ClassifyResult
 		{
-			std::vector<Miss> misses;
-			std::uint32_t     hits = 0;
-			std::uint32_t     dynamicMisses = 0;
-			std::uint32_t     noIdMisses = 0;
-			std::int64_t      classify_us = 0;
-			std::int64_t      apply_us = 0;
+			std::vector<Miss>        misses;
+			std::uint32_t            hits = 0;
+			std::uint32_t            dynamicMisses = 0;
+			std::uint32_t            noIdMisses = 0;
+			std::chrono::nanoseconds classify{};
+			std::chrono::nanoseconds apply{};
 			// Refresh timing anchor, captured after the cache lock so total_us excludes lock-wait.
 			std::chrono::high_resolution_clock::time_point started;
 		};
@@ -550,7 +550,7 @@ namespace InventoryInjectorImproved::I4Hook
 				res.started = std::chrono::high_resolution_clock::now();
 
 				for (std::uint32_t i = 0; i < a_count; ++i) {
-					// c0 before GetElement so per-entry classify_us includes element-fetch cost.
+					// c0 before GetElement so per-entry classify includes element-fetch cost.
 					const auto   c0 = a_wantLog ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 					RE::GFxValue entry;
 					if (!TryGetObjectElement(a_entryList, i, entry)) {
@@ -572,9 +572,8 @@ namespace InventoryInjectorImproved::I4Hook
 			{
 				const auto addClassify = [&] {
 					if (a_wantLog) {
-						a_res.classify_us += std::chrono::duration_cast<std::chrono::microseconds>(
-							std::chrono::high_resolution_clock::now() - a_c0)
-						                         .count();
+						a_res.classify += std::chrono::duration_cast<std::chrono::nanoseconds>(
+							std::chrono::high_resolution_clock::now() - a_c0);
 					}
 				};
 
@@ -604,9 +603,8 @@ namespace InventoryInjectorImproved::I4Hook
 					const auto a0 = a_wantLog ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 					ApplyDelta(a_movie, a_entry, *delta);
 					if (a_wantLog) {
-						a_res.apply_us += std::chrono::duration_cast<std::chrono::microseconds>(
-							std::chrono::high_resolution_clock::now() - a0)
-						                      .count();
+						a_res.apply += std::chrono::duration_cast<std::chrono::nanoseconds>(
+							std::chrono::high_resolution_clock::now() - a0);
 					}
 					++a_res.hits;
 					return;
@@ -662,8 +660,8 @@ namespace InventoryInjectorImproved::I4Hook
 					a_cr.dynamicMisses,
 					a_cr.noIdMisses,
 					a_keywords_us,
-					a_cr.classify_us,
-					a_cr.apply_us,
+					std::chrono::duration_cast<std::chrono::microseconds>(a_cr.classify).count(),
+					std::chrono::duration_cast<std::chrono::microseconds>(a_cr.apply).count(),
 					a_i4_us,
 					a_total_us,
 					cacheSize,
