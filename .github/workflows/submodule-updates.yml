@@ -1,0 +1,38 @@
+name: Submodule updates
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open or update the update issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Submodule updates available
+        run: |
+          UPDATES=$(./scripts/check-submodule-updates.sh)
+          if [[ -z "${UPDATES}" ]]; then
+            echo 'All submodules are current'
+            exit 0
+          fi
+          printf '%s\n\nUpdates need in-game testing before merging.\n' "${UPDATES}" > "${RUNNER_TEMP}/body.md"
+          NUMBER=$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
+          if [[ -n "${NUMBER}" ]]; then
+            gh issue edit "${NUMBER}" --body-file "${RUNNER_TEMP}/body.md"
+            exit 0
+          fi
+          gh issue create --title "${TITLE}" --body-file "${RUNNER_TEMP}/body.md"
