@@ -473,9 +473,9 @@ namespace InventoryInjectorImproved::I4Hook
 				const std::uint32_t count = entryList.GetArraySize();
 
 				const bool bypass = State().bypass.load(std::memory_order_relaxed);
-				const auto k0 = wantLog ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+				const auto k0 = std::chrono::high_resolution_clock::now();
 				FillMissingKeywords(a_params.movie, entryList);
-				const std::int64_t keywords_us = wantLog ? std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - k0).count() : 0;
+				const std::int64_t keywords_us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - k0).count();
 				/**
 				 * No _entryList field to swap misses into later, so classifying now would
 				 * only add cost ProcessMisses could never recoup; skip straight to I4.
@@ -497,7 +497,7 @@ namespace InventoryInjectorImproved::I4Hook
 				const std::int64_t i4_us = ProcessMisses(a_params, args, cr.misses);
 
 				const auto         t2 = std::chrono::high_resolution_clock::now();
-				const std::int64_t total_us = std::chrono::duration_cast<std::chrono::microseconds>(t2 - cr.started).count();
+				const std::int64_t total_us = keywords_us + std::chrono::duration_cast<std::chrono::microseconds>(t2 - cr.started).count();
 
 				RecordTiming(menu, count, cr.hits, total_us, i4_us, false);
 				FrameProbe::NoteProcessList(total_us, i4_us);
@@ -521,14 +521,15 @@ namespace InventoryInjectorImproved::I4Hook
 				const auto b0 = std::chrono::high_resolution_clock::now();
 				CallOriginal(a_params, a_args);
 				const auto b1 = std::chrono::high_resolution_clock::now();
-				const auto us = std::chrono::duration_cast<std::chrono::microseconds>(b1 - b0).count();
-				RecordTiming(a_menu, a_count, 0, us, us, true);
-				FrameProbe::NoteProcessList(us, us);
+				const auto i4_us = std::chrono::duration_cast<std::chrono::microseconds>(b1 - b0).count();
+				const auto total_us = a_keywords_us + i4_us;
+				RecordTiming(a_menu, a_count, 0, total_us, i4_us, true);
+				FrameProbe::NoteProcessList(total_us, i4_us);
 				FrameProbe::NoteRefresh(a_menu, a_count);
 				if (a_wantLog) {
 					logger::debug(
-						"I4 processList [{}] {} entries | {} | keyword fill {} us | total {} us",
-						a_menu, a_count, a_reason, a_keywords_us, us);
+						"I4 processList [{}] {} entries | {} | keyword fill {} us, i4 {} us, total {} us",
+						a_menu, a_count, a_reason, a_keywords_us, i4_us, total_us);
 				}
 			}
 
@@ -652,7 +653,7 @@ namespace InventoryInjectorImproved::I4Hook
 
 				logger::debug(
 					"I4 processList [{}] {} entries | {} hits, {} misses ({} dynamic, {} no-id) | "
-					"keyword fill {} us | classify {} us, apply {} us, i4 {} us, total {} us | "
+					"keyword fill {} us, classify {} us, apply {} us, i4 {} us, total {} us | "
 					"cache {} | dyncache {}",
 					a_menu,
 					a_count,
