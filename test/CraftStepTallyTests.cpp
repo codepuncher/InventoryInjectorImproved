@@ -1,0 +1,66 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "CraftStepTally.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+
+using InventoryInjectorImproved::CraftStep;
+using InventoryInjectorImproved::CraftStepTally;
+using InventoryInjectorImproved::DecodeCallTarget;
+using InventoryInjectorImproved::FormatCraftLine;
+
+TEST_CASE("CraftStepTally sums count and time per step", "[craftsteps]")
+{
+	CraftStepTally tally;
+	CHECK(tally.Empty());
+	tally.Add(CraftStep::Condition, 100);
+	tally.Add(CraftStep::Condition, 100);
+	tally.Add(CraftStep::Rebuild, 1000);
+
+	CHECK(tally.Count(CraftStep::Condition) == 2);
+	CHECK(tally.Ns(CraftStep::Condition) == 200);
+	CHECK(tally.Count(CraftStep::Notify) == 0);
+	CHECK_FALSE(tally.Empty());
+
+	tally.Clear();
+	CHECK(tally.Empty());
+}
+
+TEST_CASE("FormatCraftLine reports rest of rebuild and remainder", "[craftsteps]")
+{
+	CraftStepTally tally;
+	tally.Add(CraftStep::Rebuild, 170'000'000);
+	for (int i = 0; i < 614; ++i) {
+		tally.Add(CraftStep::Condition, i == 0 ? 160'000'000 - 613 : 1);
+	}
+	tally.Add(CraftStep::Invalidate, 3'000'000);
+	tally.Add(CraftStep::Consume, 1'000'000);
+
+	CHECK(FormatCraftLine(tally, 180'000'000) ==
+		  "I5 craftprobe: confirm 180.0 ms | consume 1.0 | notify 0.0 | xp 0.0 | story 0.0 | crafted 0.0 | "
+		  "rebuild 170.0 (cond 614x 160.0, invld 3.0, rest 7.0) | sound 0.0 | remainder 9.0");
+}
+
+TEST_CASE("FormatCraftLine clamps negative rest and remainder to zero", "[craftsteps]")
+{
+	CraftStepTally tally;
+	tally.Add(CraftStep::Rebuild, 1'000'000);
+	tally.Add(CraftStep::Condition, 2'000'000);
+
+	const std::string line = FormatCraftLine(tally, 500'000);
+	CHECK(line.find("rest 0.0") != std::string::npos);
+	CHECK(line.find("remainder 0.0") != std::string::npos);
+}
+
+TEST_CASE("DecodeCallTarget follows rel32", "[craftsteps]")
+{
+	constexpr std::array<std::uint8_t, 5> forward{ 0xE8, 0x10, 0x00, 0x00, 0x00 };
+	constexpr std::array<std::uint8_t, 5> backward{ 0xE8, 0xFB, 0xFF, 0xFF, 0xFF };
+	constexpr std::array<std::uint8_t, 5> jump{ 0xE9, 0x10, 0x00, 0x00, 0x00 };
+
+	CHECK(DecodeCallTarget(forward, 0x1000) == 0x1015);
+	CHECK(DecodeCallTarget(backward, 0x1000) == 0x1000);
+	CHECK_FALSE(DecodeCallTarget(jump, 0x1000).has_value());
+}
