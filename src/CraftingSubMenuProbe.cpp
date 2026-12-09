@@ -2,10 +2,12 @@
 
 #include "CraftingSubMenuProbe.h"
 
+#include "CraftConfirmProbe.h"
 #include "FrameProbe.h"
-#include "FrameSpike.h"
+#include "FrameSpike.h"  // NOLINT(readability-duplicate-include): clang-tidy false positive on Linux clang-cl
 
 #include <chrono>
+#include <type_traits>
 #include <utility>
 
 namespace InventoryInjectorImproved::CraftingSubMenuProbe
@@ -93,6 +95,14 @@ namespace InventoryInjectorImproved::CraftingSubMenuProbe
 
 			static void Run(RE::IMessageBoxCallback* a_this, std::uint8_t a_button)
 			{
+				if constexpr (std::is_same_v<Callback, RE::CraftingSubMenus::ConstructibleObjectMenu::CreationConfirmCallback>) {
+					CraftConfirmProbe::BeginCraft();
+					const auto t0 = std::chrono::steady_clock::now();
+					Time(ListStep::CraftConfirm, "craft confirm", [&] { originalRun(a_this, a_button); });
+					CraftConfirmProbe::EndCraft(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
+
+					return;
+				}
 				Time(ListStep::CraftConfirm, "craft confirm", [&] { originalRun(a_this, a_button); });
 			}
 

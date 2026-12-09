@@ -10,9 +10,11 @@ namespace InventoryInjectorImproved
 
 #ifdef I5_FRAME_PROBE
 	inline constexpr std::size_t kFrameProbeVeneers = 2;
+	inline constexpr std::size_t kCraftConfirmProbeVeneers = 9;
 #else
 	inline constexpr std::size_t kFrameProbeVeneers = 0;
+	inline constexpr std::size_t kCraftConfirmProbeVeneers = 0;
 #endif
 
-	inline constexpr std::size_t kTrampolineSize = (kConsoleHookVeneers + kFrameProbeVeneers) * kCallVeneerSize;
+	inline constexpr std::size_t kTrampolineSize = (kConsoleHookVeneers + kFrameProbeVeneers + kCraftConfirmProbeVeneers) * kCallVeneerSize;
 }

@@ -2,6 +2,7 @@
 
 #include "FrameProbe.h"
 
+#include "CraftConfirmProbe.h"
 #include "CraftingSubMenuProbe.h"
 #include "FrameSpike.h"
 #include "PerkEntryProbe.h"
@@ -246,6 +247,7 @@ namespace InventoryInjectorImproved::FrameProbe
 
 		PerkEntryProbe::Install();
 		CraftingSubMenuProbe::Install();
+		CraftConfirmProbe::Install();
 	}
 
 	bool OnMainThread()
