@@ -40,7 +40,38 @@ TEST_CASE("FormatCraftLine reports rest of rebuild and remainder", "[craftsteps]
 
 	CHECK(FormatCraftLine(tally, 180'000'000) ==
 		  "I5 craftprobe: confirm 180.0 ms | consume 1.0 | notify 0.0 | xp 0.0 | story 0.0 | crafted 0.0 | "
-		  "rebuild 170.0 (cond 614x 160.0, invld 3.0, rest 7.0) | sound 0.0 | remainder 9.0");
+		  "rebuild 170.0 (clear 0.0, cond 614x 160.0, append 0x 0.0, sort 0.0, kwform 0x 0.0, mapcopy 0x 0.0, "
+		  "lookup 0x 0.0, mapfree 0x 0.0, populate 0.0, getmember 0.0, invld 3.0, finish 0.0, rest 7.0) | sound 0.0 | "
+		  "remainder 9.0");
+}
+
+TEST_CASE("FormatCraftLine subtracts every rebuild phase from rest", "[craftsteps]")
+{
+	CraftStepTally tally;
+	tally.Add(CraftStep::Rebuild, 20'000'000);
+	for (const auto step : {
+			 CraftStep::Clear,
+			 CraftStep::Condition,
+			 CraftStep::Append,
+			 CraftStep::Sort,
+			 CraftStep::KeywordForm,
+			 CraftStep::MapCopy,
+			 CraftStep::MapDestroy,
+			 CraftStep::Populate,
+			 CraftStep::GetMember,
+			 CraftStep::Invalidate,
+			 CraftStep::Finish,
+		 }) {
+		tally.Add(step, 1'000'000);
+	}
+	tally.Add(CraftStep::MapLookup, 500'000);
+	tally.Add(CraftStep::MapLookup, 500'000);
+
+	CHECK(FormatCraftLine(tally, 20'000'000) ==
+		  "I5 craftprobe: confirm 20.0 ms | consume 0.0 | notify 0.0 | xp 0.0 | story 0.0 | crafted 0.0 | "
+		  "rebuild 20.0 (clear 1.0, cond 1x 1.0, append 1x 1.0, sort 1.0, kwform 1x 1.0, mapcopy 1x 1.0, "
+		  "lookup 2x 1.0, mapfree 1x 1.0, populate 1.0, getmember 1.0, invld 1.0, finish 1.0, rest 8.0) | sound 0.0 | "
+		  "remainder 0.0");
 }
 
 TEST_CASE("FormatCraftLine clamps negative rest and remainder to zero", "[craftsteps]")

@@ -23,9 +23,19 @@ namespace InventoryInjectorImproved
 		Sound,
 		Condition,
 		Invalidate,
+		Clear,
+		Append,
+		Sort,
+		KeywordForm,
+		MapCopy,
+		MapLookup,
+		MapDestroy,
+		Populate,
+		GetMember,
+		Finish,
 	};
 
-	inline constexpr std::size_t kCraftStepCount = 9;
+	inline constexpr std::size_t kCraftStepCount = 19;
 
 	class CraftStepTally
 	{
@@ -64,17 +74,27 @@ namespace InventoryInjectorImproved
 	{
 		const auto ms = [](std::int64_t a_ns) { return static_cast<double>(std::max<std::int64_t>(a_ns, 0)) / 1'000'000.0; };
 		const auto ns = [&](CraftStep a_step) { return a_tally.Ns(a_step); };
+		const auto count = [&](CraftStep a_step) { return a_tally.Count(a_step); };
 		const auto rebuild = ns(CraftStep::Rebuild);
-		const auto rest = rebuild - ns(CraftStep::Condition) - ns(CraftStep::Invalidate);
+		const auto phases = ns(CraftStep::Clear) + ns(CraftStep::Condition) + ns(CraftStep::Append) + ns(CraftStep::Sort) +
+		                    ns(CraftStep::KeywordForm) + ns(CraftStep::MapCopy) + ns(CraftStep::MapLookup) +
+		                    ns(CraftStep::MapDestroy) + ns(CraftStep::Populate) + ns(CraftStep::GetMember) +
+		                    ns(CraftStep::Invalidate) + ns(CraftStep::Finish);
 		const auto steps = ns(CraftStep::Consume) + ns(CraftStep::Notify) + ns(CraftStep::Xp) + ns(CraftStep::Story) +
 		                   ns(CraftStep::Crafted) + rebuild + ns(CraftStep::Sound);
 
 		return std::format(
 			"I5 craftprobe: confirm {:.1f} ms | consume {:.1f} | notify {:.1f} | xp {:.1f} | story {:.1f} | crafted {:.1f} | "
-			"rebuild {:.1f} (cond {}x {:.1f}, invld {:.1f}, rest {:.1f}) | sound {:.1f} | remainder {:.1f}",
+			"rebuild {:.1f} (clear {:.1f}, cond {}x {:.1f}, append {}x {:.1f}, sort {:.1f}, kwform {}x {:.1f}, "
+			"mapcopy {}x {:.1f}, lookup {}x {:.1f}, mapfree {}x {:.1f}, populate {:.1f}, getmember {:.1f}, invld {:.1f}, "
+			"finish {:.1f}, rest {:.1f}) | sound {:.1f} | remainder {:.1f}",
 			ms(a_confirmNs), ms(ns(CraftStep::Consume)), ms(ns(CraftStep::Notify)), ms(ns(CraftStep::Xp)),
-			ms(ns(CraftStep::Story)), ms(ns(CraftStep::Crafted)), ms(rebuild), a_tally.Count(CraftStep::Condition),
-			ms(ns(CraftStep::Condition)), ms(ns(CraftStep::Invalidate)), ms(rest), ms(ns(CraftStep::Sound)),
+			ms(ns(CraftStep::Story)), ms(ns(CraftStep::Crafted)), ms(rebuild), ms(ns(CraftStep::Clear)),
+			count(CraftStep::Condition), ms(ns(CraftStep::Condition)), count(CraftStep::Append), ms(ns(CraftStep::Append)),
+			ms(ns(CraftStep::Sort)), count(CraftStep::KeywordForm), ms(ns(CraftStep::KeywordForm)), count(CraftStep::MapCopy),
+			ms(ns(CraftStep::MapCopy)), count(CraftStep::MapLookup), ms(ns(CraftStep::MapLookup)), count(CraftStep::MapDestroy),
+			ms(ns(CraftStep::MapDestroy)), ms(ns(CraftStep::Populate)), ms(ns(CraftStep::GetMember)),
+			ms(ns(CraftStep::Invalidate)), ms(ns(CraftStep::Finish)), ms(rebuild - phases), ms(ns(CraftStep::Sound)),
 			ms(a_confirmNs - steps));
 	}
 
