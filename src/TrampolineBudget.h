@@ -7,6 +7,7 @@ namespace InventoryInjectorImproved
 	inline constexpr std::size_t kCallVeneerSize = 14;  // sizeof(TrampolineAssembly) in CommonLibSSE-NG SKSE::Trampoline::write_5branch
 
 	inline constexpr std::size_t kConsoleHookVeneers = 1;
+	inline constexpr std::size_t kCraftingListPassVeneers = 1;
 
 #ifdef I5_FRAME_PROBE
 	inline constexpr std::size_t kFrameProbeVeneers = 2;
@@ -16,5 +17,5 @@ namespace InventoryInjectorImproved
 	inline constexpr std::size_t kCraftConfirmProbeVeneers = 0;
 #endif
 
-	inline constexpr std::size_t kTrampolineSize = (kConsoleHookVeneers + kFrameProbeVeneers + kCraftConfirmProbeVeneers) * kCallVeneerSize;
+	inline constexpr std::size_t kTrampolineSize = (kConsoleHookVeneers + kCraftingListPassVeneers + kFrameProbeVeneers + kCraftConfirmProbeVeneers) * kCallVeneerSize;
 }
