@@ -1,6 +1,7 @@
 #include "PCH.h"
 
 #include "ConsoleHook.h"
+#include "CraftingListPass.h"
 #include "FavoritesCrashFix.h"
 #include "FavoritesKeywords.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "FrameProbe.h"
@@ -10,7 +11,7 @@
 #include "ItemCardPass.h"
 #include "ListStepProbe.h"
 #include "PluginAPI.h"
-#include "TrampolineBudget.h"
+#include "TrampolineBudget.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "WornConditionHook.h"
 
 void SetupLog()
@@ -101,6 +102,7 @@ void OnDataLoaded()
 		ui->AddEventSink<RE::MenuOpenCloseEvent>(&menuSink);
 	}
 	InventoryInjectorImproved::WornConditionHook::Install();
+	InventoryInjectorImproved::CraftingListPass::Install();
 }
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
