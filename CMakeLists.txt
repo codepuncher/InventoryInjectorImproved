@@ -128,6 +128,7 @@ else()
         src/Plugin.cpp
         src/I4Hook.cpp
         src/ConsoleHook.cpp
+        src/CraftingListPass.cpp
         src/FavoritesCrashFix.cpp
         src/FavoritesHook.cpp
         src/FavoritesKeywords.cpp
