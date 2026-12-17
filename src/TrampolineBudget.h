@@ -12,7 +12,7 @@ namespace InventoryInjectorImproved
 #ifdef I5_FRAME_PROBE
 	inline constexpr std::size_t kFrameProbeVeneers = 2;
 	inline constexpr std::size_t kCraftConfirmProbeVeneers = 32;
-	inline constexpr std::size_t kContainerRebuildProbeVeneers = 16;
+	inline constexpr std::size_t kContainerRebuildProbeVeneers = 24;
 #else
 	inline constexpr std::size_t kFrameProbeVeneers = 0;
 	inline constexpr std::size_t kCraftConfirmProbeVeneers = 0;

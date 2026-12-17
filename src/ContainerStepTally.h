@@ -5,7 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <span>
 #include <string>
+#include <string_view>
 
 namespace InventoryInjectorImproved
 {
@@ -22,9 +24,17 @@ namespace InventoryInjectorImproved
 		BestInClassFinish,
 		Select,
 		Invalidate,
+		Remove,
+		Actor,
+		AddPlayer,
+		AddOwner,
+		Collect,
+		Filter,
+		Create,
+		SetData,
 	};
 
-	inline constexpr std::size_t kContainerStepCount = 11;
+	inline constexpr std::size_t kContainerStepCount = 19;
 
 	class ContainerStepTally
 	{
@@ -63,13 +73,37 @@ namespace InventoryInjectorImproved
 		std::array<Row, kContainerStepCount> _rows{};
 	};
 
+	namespace ContainerFormat
+	{
+		[[nodiscard]] inline double Ms(std::int64_t a_ns) { return static_cast<double>(std::max<std::int64_t>(a_ns, 0)) / 1'000'000.0; }
+
+		[[nodiscard]] inline std::string Step(const ContainerStepTally& a_tally, std::string_view a_name, ContainerStep a_step)
+		{
+			return std::format("{} {}x {:.1f} (perk {:.1f})", a_name, a_tally.Count(a_step), Ms(a_tally.Ns(a_step)), Ms(a_tally.PerkNs(a_step)));
+		}
+
+		[[nodiscard]] inline std::string Rest(const ContainerStepTally& a_tally, std::span<const ContainerStep> a_outer,
+			std::span<const ContainerStep> a_inner)
+		{
+			std::int64_t ns = 0;
+			std::int64_t perkNs = 0;
+			for (const auto s : a_outer) {
+				ns += a_tally.Ns(s);
+				perkNs += a_tally.PerkNs(s);
+			}
+			for (const auto s : a_inner) {
+				ns -= a_tally.Ns(s);
+				perkNs -= a_tally.PerkNs(s);
+			}
+
+			return std::format("rest {:.1f} (perk {:.1f})", Ms(ns), Ms(perkNs));
+		}
+	}
+
 	[[nodiscard]] inline std::string FormatContainerLine(const ContainerStepTally& a_tally)
 	{
-		const auto ms = [](std::int64_t a_ns) { return static_cast<double>(std::max<std::int64_t>(a_ns, 0)) / 1'000'000.0; };
-		const auto step = [&](std::string_view a_name, ContainerStep a_step) {
-			return std::format("{} {}x {:.1f} (perk {:.1f})", a_name, a_tally.Count(a_step), ms(a_tally.Ns(a_step)),
-				ms(a_tally.PerkNs(a_step)));
-		};
+		using ContainerFormat::Step;
+		constexpr std::array kOuter{ ContainerStep::Rebuild };
 		constexpr std::array kInner{
 			ContainerStep::Partial,
 			ContainerStep::Fill,
@@ -82,19 +116,39 @@ namespace InventoryInjectorImproved
 			ContainerStep::Select,
 			ContainerStep::Invalidate,
 		};
-		std::int64_t inner = 0;
-		std::int64_t innerPerk = 0;
-		for (const auto s : kInner) {
-			inner += a_tally.Ns(s);
-			innerPerk += a_tally.PerkNs(s);
-		}
-		const auto rebuild = ContainerStep::Rebuild;
 
-		return std::format("I5 containerprobe: {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | rest {:.1f} (perk {:.1f})",
-			step("rebuild", rebuild), step("partial", ContainerStep::Partial), step("fill", ContainerStep::Fill),
-			step("refs", ContainerStep::Refs), step("sort", ContainerStep::Sort), step("enabled", ContainerStep::Enabled),
-			step("mark", ContainerStep::Mark), step("bic", ContainerStep::BestInClass),
-			step("bicfinish", ContainerStep::BestInClassFinish), step("select", ContainerStep::Select),
-			step("invld", ContainerStep::Invalidate), ms(a_tally.Ns(rebuild) - inner), ms(a_tally.PerkNs(rebuild) - innerPerk));
+		return std::format("I5 containerprobe: {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}",
+			Step(a_tally, "rebuild", ContainerStep::Rebuild), Step(a_tally, "partial", ContainerStep::Partial),
+			Step(a_tally, "fill", ContainerStep::Fill), Step(a_tally, "refs", ContainerStep::Refs), Step(a_tally, "sort", ContainerStep::Sort),
+			Step(a_tally, "enabled", ContainerStep::Enabled), Step(a_tally, "mark", ContainerStep::Mark),
+			Step(a_tally, "bic", ContainerStep::BestInClass), Step(a_tally, "bicfinish", ContainerStep::BestInClassFinish),
+			Step(a_tally, "select", ContainerStep::Select), Step(a_tally, "invld", ContainerStep::Invalidate),
+			ContainerFormat::Rest(a_tally, kOuter, kInner));
+	}
+
+	[[nodiscard]] inline std::string FormatPartialLine(const ContainerStepTally& a_tally)
+	{
+		using ContainerFormat::Step;
+		constexpr std::array kPartial{ ContainerStep::Partial };
+		constexpr std::array kPartialSteps{
+			ContainerStep::Remove,
+			ContainerStep::Actor,
+			ContainerStep::AddPlayer,
+			ContainerStep::AddOwner,
+		};
+		constexpr std::array kAdds{ ContainerStep::AddPlayer, ContainerStep::AddOwner };
+		constexpr std::array kAddSteps{
+			ContainerStep::Collect,
+			ContainerStep::Filter,
+			ContainerStep::Create,
+			ContainerStep::SetData,
+		};
+
+		return std::format("I5 containerprobe partial: {} | {} | {} | {} | {} || add: {} | {} | {} | {} | {}",
+			Step(a_tally, "remove", ContainerStep::Remove), Step(a_tally, "actor", ContainerStep::Actor),
+			Step(a_tally, "addplayer", ContainerStep::AddPlayer), Step(a_tally, "addowner", ContainerStep::AddOwner),
+			ContainerFormat::Rest(a_tally, kPartial, kPartialSteps), Step(a_tally, "collect", ContainerStep::Collect),
+			Step(a_tally, "filter", ContainerStep::Filter), Step(a_tally, "create", ContainerStep::Create),
+			Step(a_tally, "set", ContainerStep::SetData), ContainerFormat::Rest(a_tally, kAdds, kAddSteps));
 	}
 }
