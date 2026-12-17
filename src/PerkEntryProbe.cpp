@@ -56,6 +56,13 @@ namespace InventoryInjectorImproved::PerkEntryProbe
 			return tallies;
 		}
 
+		std::int64_t& Counted()
+		{
+			static std::int64_t ns = 0;
+
+			return ns;
+		}
+
 		std::int64_t ElapsedNs(std::chrono::steady_clock::time_point a_start)
 		{
 			return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - a_start).count();
@@ -106,6 +113,7 @@ namespace InventoryInjectorImproved::PerkEntryProbe
 			const auto ns = ElapsedNs(t0);
 			--PerkDepth();
 			FrameProbe::NoteListStep(ListStep::PerkEntry, ns);
+			Counted() += ns;
 			State().entryPoints.Add(EntryPointKey(a_entryPoint, a_owner ? a_owner->GetFormID() : 0), ns);
 		}
 
@@ -216,6 +224,11 @@ namespace InventoryInjectorImproved::PerkEntryProbe
 		auto& s = State();
 		s.entryPoints.Clear();
 		s.perks.Clear();
+	}
+
+	std::int64_t CountedNs()
+	{
+		return Counted();
 	}
 
 	RequestScope::RequestScope()
