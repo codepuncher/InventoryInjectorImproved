@@ -2,6 +2,7 @@
 
 #include "FrameProbe.h"
 
+#include "ContainerRebuildProbe.h"
 #include "CraftConfirmProbe.h"
 #include "CraftingSubMenuProbe.h"
 #include "FrameSpike.h"
@@ -129,7 +130,8 @@ namespace InventoryInjectorImproved::FrameProbe
 				if (!ShouldTime(Bucket::Message)) {
 					return OriginalProcessMessage()(a_this, a_message);
 				}
-				const BucketScope scope{ Bucket::Message };
+				const BucketScope                  scope{ Bucket::Message };
+				const PerkEntryProbe::RequestScope perks;
 
 				return OriginalProcessMessage()(a_this, a_message);
 			}
@@ -248,6 +250,7 @@ namespace InventoryInjectorImproved::FrameProbe
 		PerkEntryProbe::Install();
 		CraftingSubMenuProbe::Install();
 		CraftConfirmProbe::Install();
+		ContainerRebuildProbe::Install();
 	}
 
 	bool OnMainThread()

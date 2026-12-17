@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace InventoryInjectorImproved::PerkEntryProbe
 {
 	void Install();
@@ -7,6 +9,8 @@ namespace InventoryInjectorImproved::PerkEntryProbe
 	void LogBurst();
 
 	void ClearTallies();
+
+	[[nodiscard]] std::int64_t CountedNs();
 
 	class RequestScope
 	{
