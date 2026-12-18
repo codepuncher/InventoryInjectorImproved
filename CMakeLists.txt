@@ -53,6 +53,7 @@ if(PLUGIN_TESTS_ONLY)
         test/PerkTallyTests.cpp
         test/CraftStepTallyTests.cpp
         test/ContainerStepTallyTests.cpp
+        test/EntryOrderTests.cpp
         test/CategoryFlagsTests.cpp
         test/InvalidateFingerprintTests.cpp
         test/SkyUIConfigTests.cpp
@@ -128,6 +129,7 @@ else()
         SOURCES
         src/Plugin.cpp
         src/I4Hook.cpp
+        src/CollectEntriesFix.cpp
         src/ConsoleHook.cpp
         src/CraftingListPass.cpp
         src/FavoritesCrashFix.cpp

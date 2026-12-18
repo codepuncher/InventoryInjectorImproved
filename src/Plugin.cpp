@@ -1,5 +1,6 @@
 #include "PCH.h"
 
+#include "CollectEntriesFix.h"
 #include "ConsoleHook.h"
 #include "CraftingListPass.h"
 #include "FavoritesCrashFix.h"
@@ -11,8 +12,8 @@
 #include "ItemCardPass.h"
 #include "ListStepProbe.h"
 #include "PluginAPI.h"
-#include "TrampolineBudget.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
-#include "WornConditionHook.h"
+#include "TrampolineBudget.h"   // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "WornConditionHook.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 
 void SetupLog()
 {
@@ -157,6 +158,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	SKSE::AllocTrampoline(InventoryInjectorImproved::kTrampolineSize);
 
 	InventoryInjectorImproved::ConsoleHook::Install();
+	InventoryInjectorImproved::CollectEntriesFix::Install();
 	InventoryInjectorImproved::FavoritesCrashFix::Install();
 	InventoryInjectorImproved::FavoritesKeywords::Install();
 	InventoryInjectorImproved::FrameProbe::Install();
