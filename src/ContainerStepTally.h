@@ -126,6 +126,24 @@ namespace InventoryInjectorImproved
 			ContainerFormat::Rest(a_tally, kOuter, kInner));
 	}
 
+	[[nodiscard]] inline std::string FormatBarterLine(const ContainerStepTally& a_tally)
+	{
+		using ContainerFormat::Step;
+		constexpr std::array kOuter{ ContainerStep::Rebuild };
+		constexpr std::array kInner{
+			ContainerStep::Partial,
+			ContainerStep::Fill,
+			ContainerStep::BestInClass,
+			ContainerStep::BestInClassFinish,
+			ContainerStep::Select,
+		};
+
+		return std::format("I5 barterprobe: {} | {} | {} | {} | {} | {} | {}", Step(a_tally, "rebuild", ContainerStep::Rebuild),
+			Step(a_tally, "partial", ContainerStep::Partial), Step(a_tally, "fill", ContainerStep::Fill),
+			Step(a_tally, "bic", ContainerStep::BestInClass), Step(a_tally, "bicfinish", ContainerStep::BestInClassFinish),
+			Step(a_tally, "select", ContainerStep::Select), ContainerFormat::Rest(a_tally, kOuter, kInner));
+	}
+
 	[[nodiscard]] inline std::string FormatPartialLine(const ContainerStepTally& a_tally)
 	{
 		using ContainerFormat::Step;

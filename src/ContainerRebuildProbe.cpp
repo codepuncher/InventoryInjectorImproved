@@ -18,6 +18,13 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 {
 	namespace
 	{
+		enum class ProbeMenu : std::uint8_t
+		{
+			Container,
+			Barter,
+		};
+
+		template <ProbeMenu M>
 		ContainerStepTally& Tally()
 		{
 			static ContainerStepTally tally;
@@ -35,6 +42,7 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 			return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - a_start).count();
 		}
 
+		template <ProbeMenu M>
 		int& RebuildDepth()
 		{
 			static int depth = 0;
@@ -42,11 +50,12 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 			return depth;
 		}
 
+		template <ProbeMenu M>
 		class RebuildScope
 		{
 		public:
-			RebuildScope() { ++RebuildDepth(); }
-			~RebuildScope() { --RebuildDepth(); }
+			RebuildScope() { ++RebuildDepth<M>(); }
+			~RebuildScope() { --RebuildDepth<M>(); }
 			RebuildScope(const RebuildScope&) = delete;
 			RebuildScope(RebuildScope&&) = delete;
 			RebuildScope& operator=(const RebuildScope&) = delete;
@@ -56,9 +65,16 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 			PerkEntryProbe::RequestScope perks_;
 		};
 
+		template <ProbeMenu M>
 		void Report()
 		{
-			auto& tally = Tally();
+			auto& tally = Tally<M>();
+			if constexpr (M == ProbeMenu::Barter) {
+				logger::debug("{}", FormatBarterLine(tally));
+				tally.Clear();
+
+				return;
+			}
 			logger::debug("{}", FormatContainerLine(tally));
 			if (tally.Count(ContainerStep::Partial) > 0) {
 				logger::debug("{}", FormatPartialLine(tally));
@@ -66,11 +82,11 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 			tally.Clear();
 		}
 
-		template <ContainerStep S, class F, int Site = 0>
+		template <ContainerStep S, class F, int Site = 0, ProbeMenu M = ProbeMenu::Container>
 		struct StepHook;
 
-		template <ContainerStep S, class R, class... Args, int Site>
-		struct StepHook<S, R(Args...), Site>
+		template <ContainerStep S, class R, class... Args, int Site, ProbeMenu M>
+		struct StepHook<S, R(Args...), Site, M>
 		{
 			static inline REL::Relocation<R(Args...)> original;
 
@@ -80,11 +96,11 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 					return original(a_args...);
 				}
 				if constexpr (S == ContainerStep::Rebuild) {
-					const RebuildScope scope;
+					const RebuildScope<M> scope;
 
 					return Timed(a_args...);
 				}
-				if (RebuildDepth() == 0) {
+				if (RebuildDepth<M>() == 0) {
 					return original(a_args...);
 				}
 
@@ -108,9 +124,9 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 
 			static void Finish(std::chrono::steady_clock::time_point a_start, std::int64_t a_perkStart)
 			{
-				Tally().Add(S, ElapsedNs(a_start), PerkEntryProbe::CountedNs() - a_perkStart);
+				Tally<M>().Add(S, ElapsedNs(a_start), PerkEntryProbe::CountedNs() - a_perkStart);
 				if constexpr (S == ContainerStep::Rebuild) {
-					Report();
+					Report<M>();
 				}
 			}
 
@@ -145,6 +161,16 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 		using CreateHook = StepHook<ContainerStep::Create, void*(RE::ItemList*, void*, void*)>;
 		using SetDataHook = StepHook<ContainerStep::SetData, void(void*, void*)>;
 
+		template <ContainerStep S, class F, int Site = 0>
+		using BarterHook = StepHook<S, F, Site, ProbeMenu::Barter>;
+		template <int Site>
+		using BarterRebuildHook = BarterHook<ContainerStep::Rebuild, void(RE::BarterMenu*), Site>;
+		using BarterFillHook = BarterHook<ContainerStep::Fill, void(RE::BarterMenu*)>;
+		using BarterPartialHook = BarterHook<ContainerStep::Partial, void(RE::BarterMenu*)>;
+		using BarterBestInClassHook = BarterHook<ContainerStep::BestInClass, std::uint32_t(void*, RE::ItemList::Item*)>;
+		using BarterBestInClassFinishHook = BarterHook<ContainerStep::BestInClassFinish, void(void*)>;
+		using BarterSelectHook = BarterHook<ContainerStep::Select, void(void*, void*, RE::ItemList*)>;
+
 		struct Site
 		{
 			std::string_view name;
@@ -165,6 +191,10 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 		constexpr std::uint64_t kAePartial = 51146;
 		constexpr std::uint64_t kSeAdd = 50228;
 		constexpr std::uint64_t kAeAdd = 51157;
+		constexpr std::uint64_t kSeBarterMessage = 50001;
+		constexpr std::uint64_t kAeBarterMessage = 50945;
+		constexpr std::uint64_t kSeBarterRebuild = 50014;
+		constexpr std::uint64_t kAeBarterRebuild = 50958;
 
 		constexpr std::array kSites{
 			Site{ .name = "rebuild 1", .seFunction = kSeMessage, .aeFunction = kAeMessage, .seOffset = 0x1AB, .aeOffset = 0x1E5, .seTarget = kSeRebuild, .aeTarget = kAeRebuild, .write = RebuildHook<0>::Write },
@@ -194,6 +224,14 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 			Site{ .name = "filter", .seFunction = kSeAdd, .aeFunction = kAeAdd, .seOffset = 0xB6, .aeOffset = 0xA8, .seTarget = 50239, .aeTarget = 51171, .write = FilterHook::Write },
 			Site{ .name = "create", .seFunction = kSeAdd, .aeFunction = kAeAdd, .seOffset = 0xCA, .aeOffset = 0xBC, .seTarget = 50071, .aeTarget = 51011, .write = CreateHook::Write },
 			Site{ .name = "set", .seFunction = kSeAdd, .aeFunction = kAeAdd, .seOffset = 0xD6, .aeOffset = 0xC8, .seTarget = 50942, .aeTarget = 51819, .write = SetDataHook::Write },
+			Site{ .name = "barter rebuild 1", .seFunction = kSeBarterMessage, .aeFunction = kAeBarterMessage, .seOffset = 0x163, .aeOffset = 0x187, .seTarget = kSeBarterRebuild, .aeTarget = kAeBarterRebuild, .write = BarterRebuildHook<0>::Write },
+			Site{ .name = "barter rebuild 2", .seFunction = kSeBarterMessage, .aeFunction = kAeBarterMessage, .seOffset = 0x1E1, .aeOffset = 0x2F1, .seTarget = kSeBarterRebuild, .aeTarget = kAeBarterRebuild, .write = BarterRebuildHook<1>::Write },
+			Site{ .name = "barter rebuild 3", .seFunction = kSeBarterMessage, .aeFunction = kAeBarterMessage, .seOffset = 0x72F, .aeOffset = 0x9E9, .seTarget = kSeBarterRebuild, .aeTarget = kAeBarterRebuild, .write = BarterRebuildHook<2>::Write },
+			Site{ .name = "barter partial", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x28, .aeOffset = 0x3B, .seTarget = 50016, .aeTarget = 50960, .write = BarterPartialHook::Write },
+			Site{ .name = "barter fill", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x2F, .aeOffset = 0x42, .seTarget = 50015, .aeTarget = 50959, .write = BarterFillHook::Write },
+			Site{ .name = "barter bic", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x108, .aeOffset = 0x2E8, .seTarget = 50954, .aeTarget = 51831, .write = BarterBestInClassHook::Write },
+			Site{ .name = "barter bicfinish", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x120, .aeOffset = 0x300, .seTarget = 50955, .aeTarget = 51832, .write = BarterBestInClassFinishHook::Write },
+			Site{ .name = "barter select", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x13A, .aeOffset = 0x31B, .seTarget = 50938, .aeTarget = 51815, .write = BarterSelectHook::Write },
 		};
 
 		bool OnThisRuntime(const Site& a_site)
