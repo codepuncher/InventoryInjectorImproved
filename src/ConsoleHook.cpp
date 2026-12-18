@@ -2,8 +2,9 @@
 
 #include "ConsoleHook.h"
 
+#include "BarterListPass.h"
 #include "CollectEntriesFix.h"
-#include "ConsoleCommand.h"
+#include "ConsoleCommand.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ContainerListPass.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "Features.h"
 #include "I4Hook.h"
@@ -74,7 +75,8 @@ namespace InventoryInjectorImproved::ConsoleHook
 			        ", " + FeatureState("Faster SkyUI list refresh", features) +
 			        ", " + FeatureState("Skip redundant SkyUI refreshes", features && InvalidateMemo::IsEnabled()) +
 			        ", " + FeatureState("Faster container transfers", features && CollectEntriesFix::IsInstalled()) +
-			        ", " + FeatureState("Faster container refresh", features && ContainerListPass::IsInstalled());
+			        ", " + FeatureState("Faster container refresh", features && ContainerListPass::IsInstalled()) +
+			        ", " + FeatureState("Faster vendor refresh", features && BarterListPass::IsInstalled());
 
 			const auto timing = I4Hook::GetTimingStats();
 			if (!timing.last.valid) {
