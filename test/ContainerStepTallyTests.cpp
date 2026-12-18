@@ -6,6 +6,7 @@
 
 using InventoryInjectorImproved::ContainerStep;
 using InventoryInjectorImproved::ContainerStepTally;
+using InventoryInjectorImproved::FormatBarterLine;
 using InventoryInjectorImproved::FormatContainerLine;
 using InventoryInjectorImproved::FormatPartialLine;
 
@@ -70,4 +71,18 @@ TEST_CASE("FormatPartialLine reports partial and add time outside their timed ca
 		  "I5 containerprobe partial: remove 1x 1.0 (perk 0.0) | actor 1x 0.5 (perk 0.0) | addplayer 1x 100.0 (perk 0.0) | "
 		  "addowner 1x 790.0 (perk 1.0) | rest 8.5 (perk 0.0) || add: collect 2x 885.0 (perk 0.0) | filter 0x 0.0 (perk 0.0) | "
 		  "create 1x 2.0 (perk 1.0) | set 0x 0.0 (perk 0.0) | rest 3.0 (perk 0.0)");
+}
+
+TEST_CASE("FormatBarterLine reports the barter rebuild time outside its timed steps", "[containersteps]")
+{
+	ContainerStepTally tally;
+	tally.Add(ContainerStep::Rebuild, 120'000'000, 50'000'000);
+	tally.Add(ContainerStep::Partial, 10'000'000, 0);
+	tally.Add(ContainerStep::BestInClass, 30'000'000, 25'000'000);
+	tally.Add(ContainerStep::BestInClass, 20'000'000, 20'000'000);
+	tally.Add(ContainerStep::Select, 5'000'000, 0);
+
+	CHECK(FormatBarterLine(tally) ==
+		  "I5 barterprobe: rebuild 1x 120.0 (perk 50.0) | partial 1x 10.0 (perk 0.0) | fill 0x 0.0 (perk 0.0) | "
+		  "bic 2x 50.0 (perk 45.0) | bicfinish 0x 0.0 (perk 0.0) | select 1x 5.0 (perk 0.0) | rest 55.0 (perk 5.0)");
 }
