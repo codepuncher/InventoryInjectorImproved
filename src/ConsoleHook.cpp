@@ -2,10 +2,11 @@
 
 #include "ConsoleHook.h"
 
+#include "CollectEntriesFix.h"
 #include "ConsoleCommand.h"
 #include "Features.h"
 #include "I4Hook.h"
-#include "InvalidateListFix.h"
+#include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "WornConditionHook.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 
@@ -70,7 +71,8 @@ namespace InventoryInjectorImproved::ConsoleHook
 			line += "; features: " + FeatureState("icon cache", features && I4Hook::CacheEnabled()) +
 			        ", " + FeatureState("alchemy icon fix", features) +
 			        ", " + FeatureState("Faster SkyUI list refresh", features) +
-			        ", " + FeatureState("Skip redundant SkyUI refreshes", features && InvalidateMemo::IsEnabled());
+			        ", " + FeatureState("Skip redundant SkyUI refreshes", features && InvalidateMemo::IsEnabled()) +
+			        ", " + FeatureState("Faster container transfers", features && CollectEntriesFix::IsInstalled());
 
 			const auto timing = I4Hook::GetTimingStats();
 			if (!timing.last.valid) {
@@ -110,11 +112,13 @@ namespace InventoryInjectorImproved::ConsoleHook
 			case Console::Action::kVerifyOn:
 				InvalidateListFix::SetVerify(true);
 				WornConditionHook::SetVerify(true);
-				Print("I5: verify ON (InvalidateListData flags and worn-gear answers checked against vanilla -> InventoryInjectorImproved.log)");
+				CollectEntriesFix::SetVerify(true);
+				Print("I5: verify ON (InvalidateListData flags, worn-gear answers and container transfers checked against vanilla -> InventoryInjectorImproved.log)");
 				return;
 			case Console::Action::kVerifyOff:
 				InvalidateListFix::SetVerify(false);
 				WornConditionHook::SetVerify(false);
+				CollectEntriesFix::SetVerify(false);
 				Print("I5: verify OFF (fast path)");
 				return;
 			case Console::Action::kDisableCache:
