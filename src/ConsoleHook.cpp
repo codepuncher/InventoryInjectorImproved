@@ -4,6 +4,7 @@
 
 #include "CollectEntriesFix.h"
 #include "ConsoleCommand.h"
+#include "ContainerListPass.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "Features.h"
 #include "I4Hook.h"
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
@@ -72,7 +73,8 @@ namespace InventoryInjectorImproved::ConsoleHook
 			        ", " + FeatureState("alchemy icon fix", features) +
 			        ", " + FeatureState("Faster SkyUI list refresh", features) +
 			        ", " + FeatureState("Skip redundant SkyUI refreshes", features && InvalidateMemo::IsEnabled()) +
-			        ", " + FeatureState("Faster container transfers", features && CollectEntriesFix::IsInstalled());
+			        ", " + FeatureState("Faster container transfers", features && CollectEntriesFix::IsInstalled()) +
+			        ", " + FeatureState("Faster container refresh", features && ContainerListPass::IsInstalled());
 
 			const auto timing = I4Hook::GetTimingStats();
 			if (!timing.last.valid) {

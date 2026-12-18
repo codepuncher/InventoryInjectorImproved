@@ -130,6 +130,7 @@ else()
         src/Plugin.cpp
         src/I4Hook.cpp
         src/CollectEntriesFix.cpp
+        src/ContainerListPass.cpp
         src/ConsoleHook.cpp
         src/CraftingListPass.cpp
         src/FavoritesCrashFix.cpp

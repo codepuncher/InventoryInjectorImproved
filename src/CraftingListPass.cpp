@@ -3,6 +3,7 @@
 #include "CraftingListPass.h"
 
 #include "CraftStepTally.h"
+#include "GameCode.h"
 #include "WornConditionHook.h"
 
 #include <bit>
@@ -28,13 +29,6 @@ namespace InventoryInjectorImproved::CraftingListPass
 		{
 			const WornConditionHook::PassScope scope;
 			OriginalPopulate()(a_menu, a_entries);
-		}
-
-		bool InGameCode(std::uintptr_t a_address)
-		{
-			const auto text = REL::Module::get().segment(REL::Segment::textx);
-
-			return a_address >= text.address() && a_address < text.address() + text.size();
 		}
 	}
 
