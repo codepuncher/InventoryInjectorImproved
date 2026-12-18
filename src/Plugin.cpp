@@ -2,8 +2,9 @@
 
 #include "CollectEntriesFix.h"
 #include "ConsoleHook.h"
+#include "ContainerListPass.h"
 #include "CraftingListPass.h"
-#include "FavoritesCrashFix.h"
+#include "FavoritesCrashFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "FavoritesKeywords.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "FrameProbe.h"
 #include "I4Hook.h"
@@ -104,6 +105,7 @@ void OnDataLoaded()
 	}
 	InventoryInjectorImproved::WornConditionHook::Install();
 	InventoryInjectorImproved::CraftingListPass::Install();
+	InventoryInjectorImproved::ContainerListPass::Install();
 }
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
