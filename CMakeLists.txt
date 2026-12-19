@@ -53,7 +53,7 @@ if(PLUGIN_TESTS_ONLY)
         test/PerkTallyTests.cpp
         test/CraftStepTallyTests.cpp
         test/ContainerStepTallyTests.cpp
-        test/EntryOrderTests.cpp
+        test/InventoryWalkTests.cpp
         test/CategoryFlagsTests.cpp
         test/InvalidateFingerprintTests.cpp
         test/SkyUIConfigTests.cpp
@@ -137,6 +137,7 @@ else()
         src/FavoritesCrashFix.cpp
         src/FavoritesHook.cpp
         src/FavoritesKeywords.cpp
+        src/GameInventory.cpp
         src/GFxArrayUtil.cpp
         src/KeywordFill.cpp
         src/InvalidateListFix.cpp
