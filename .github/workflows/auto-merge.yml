@@ -2,6 +2,9 @@ name: Auto-merge
 
 on:
   pull_request:
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
 
 permissions: {}
 
