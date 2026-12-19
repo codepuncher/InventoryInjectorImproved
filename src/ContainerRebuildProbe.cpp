@@ -71,6 +71,9 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 			auto& tally = Tally<M>();
 			if constexpr (M == ProbeMenu::Barter) {
 				logger::debug("{}", FormatBarterLine(tally));
+				if (tally.Count(ContainerStep::Fill) > 0) {
+					logger::debug("{}", FormatBarterFillLine(tally));
+				}
 				tally.Clear();
 
 				return;
@@ -170,6 +173,13 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 		using BarterBestInClassHook = BarterHook<ContainerStep::BestInClass, std::uint32_t(void*, RE::ItemList::Item*)>;
 		using BarterBestInClassFinishHook = BarterHook<ContainerStep::BestInClassFinish, void(void*)>;
 		using BarterSelectHook = BarterHook<ContainerStep::Select, void(void*, void*, RE::ItemList*)>;
+		using BarterAddPlayerHook = BarterHook<ContainerStep::AddPlayer, void(RE::ItemList*, RE::InventoryChanges*, void*)>;
+		using BarterAddVendorHook = BarterHook<ContainerStep::AddOwner, void(RE::ItemList*, RE::InventoryChanges*, void*)>;
+		template <int Site>
+		using BarterEntryHook = BarterHook<ContainerStep::Entry, RE::InventoryEntryData*(RE::InventoryChanges*, std::int32_t), Site>;
+		using BarterFilterHook = BarterHook<ContainerStep::Filter, bool(void*, RE::InventoryEntryData*)>;
+		using BarterCreateHook = BarterHook<ContainerStep::Create, void*(RE::ItemList*, RE::InventoryEntryData*, void*)>;
+		using BarterSetDataHook = BarterHook<ContainerStep::SetData, void(RE::InventoryEntryData*, void*)>;
 
 		struct Site
 		{
@@ -195,6 +205,10 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 		constexpr std::uint64_t kAeBarterMessage = 50945;
 		constexpr std::uint64_t kSeBarterRebuild = 50014;
 		constexpr std::uint64_t kAeBarterRebuild = 50958;
+		constexpr std::uint64_t kSeBarterFill = 50015;
+		constexpr std::uint64_t kAeBarterFill = 50959;
+		constexpr std::uint64_t kSeBarterAdd = 50018;
+		constexpr std::uint64_t kAeBarterAdd = 50962;
 
 		constexpr std::array kSites{
 			Site{ .name = "rebuild 1", .seFunction = kSeMessage, .aeFunction = kAeMessage, .seOffset = 0x1AB, .aeOffset = 0x1E5, .seTarget = kSeRebuild, .aeTarget = kAeRebuild, .write = RebuildHook<0>::Write },
@@ -228,10 +242,17 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 			Site{ .name = "barter rebuild 2", .seFunction = kSeBarterMessage, .aeFunction = kAeBarterMessage, .seOffset = 0x1E1, .aeOffset = 0x2F1, .seTarget = kSeBarterRebuild, .aeTarget = kAeBarterRebuild, .write = BarterRebuildHook<1>::Write },
 			Site{ .name = "barter rebuild 3", .seFunction = kSeBarterMessage, .aeFunction = kAeBarterMessage, .seOffset = 0x72F, .aeOffset = 0x9E9, .seTarget = kSeBarterRebuild, .aeTarget = kAeBarterRebuild, .write = BarterRebuildHook<2>::Write },
 			Site{ .name = "barter partial", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x28, .aeOffset = 0x3B, .seTarget = 50016, .aeTarget = 50960, .write = BarterPartialHook::Write },
-			Site{ .name = "barter fill", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x2F, .aeOffset = 0x42, .seTarget = 50015, .aeTarget = 50959, .write = BarterFillHook::Write },
+			Site{ .name = "barter fill", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x2F, .aeOffset = 0x42, .seTarget = kSeBarterFill, .aeTarget = kAeBarterFill, .write = BarterFillHook::Write },
 			Site{ .name = "barter bic", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x108, .aeOffset = 0x2E8, .seTarget = 50954, .aeTarget = 51831, .write = BarterBestInClassHook::Write },
 			Site{ .name = "barter bicfinish", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x120, .aeOffset = 0x300, .seTarget = 50955, .aeTarget = 51832, .write = BarterBestInClassFinishHook::Write },
 			Site{ .name = "barter select", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x13A, .aeOffset = 0x31B, .seTarget = 50938, .aeTarget = 51815, .write = BarterSelectHook::Write },
+			Site{ .name = "barter add player", .seFunction = kSeBarterFill, .aeFunction = kAeBarterFill, .seOffset = 0xF1, .aeOffset = 0xBC, .seTarget = kSeBarterAdd, .aeTarget = kAeBarterAdd, .write = BarterAddPlayerHook::Write },
+			Site{ .name = "barter add vendor", .seFunction = kSeBarterFill, .aeFunction = kAeBarterFill, .seOffset = 0x14A, .aeOffset = 0x108, .seTarget = kSeBarterAdd, .aeTarget = kAeBarterAdd, .write = BarterAddVendorHook::Write },
+			Site{ .name = "barter entry 1", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0x96, .aeOffset = 0x8A, .seTarget = 15866, .aeTarget = 16106, .write = BarterEntryHook<0>::Write },
+			Site{ .name = "barter entry 2", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0xFC, .aeOffset = 0xEC, .seTarget = 15866, .aeTarget = 16106, .write = BarterEntryHook<1>::Write },
+			Site{ .name = "barter filter", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0xB6, .aeOffset = 0xA6, .seTarget = 50061, .aeTarget = 51001, .write = BarterFilterHook::Write },
+			Site{ .name = "barter create", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0xCA, .aeOffset = 0xBA, .seTarget = 50071, .aeTarget = 51011, .write = BarterCreateHook::Write },
+			Site{ .name = "barter set", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0xD6, .aeOffset = 0xC6, .seTarget = 50942, .aeTarget = 51819, .write = BarterSetDataHook::Write },
 		};
 
 		bool OnThisRuntime(const Site& a_site)

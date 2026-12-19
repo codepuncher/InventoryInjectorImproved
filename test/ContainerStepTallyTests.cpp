@@ -6,6 +6,7 @@
 
 using InventoryInjectorImproved::ContainerStep;
 using InventoryInjectorImproved::ContainerStepTally;
+using InventoryInjectorImproved::FormatBarterFillLine;
 using InventoryInjectorImproved::FormatBarterLine;
 using InventoryInjectorImproved::FormatContainerLine;
 using InventoryInjectorImproved::FormatPartialLine;
@@ -85,4 +86,22 @@ TEST_CASE("FormatBarterLine reports the barter rebuild time outside its timed st
 	CHECK(FormatBarterLine(tally) ==
 		  "I5 barterprobe: rebuild 1x 120.0 (perk 50.0) | partial 1x 10.0 (perk 0.0) | fill 0x 0.0 (perk 0.0) | "
 		  "bic 2x 50.0 (perk 45.0) | bicfinish 0x 0.0 (perk 0.0) | select 1x 5.0 (perk 0.0) | rest 55.0 (perk 5.0)");
+}
+
+TEST_CASE("FormatBarterFillLine reports fill and add time outside their timed calls", "[containersteps]")
+{
+	ContainerStepTally tally;
+	tally.Add(ContainerStep::Fill, 110'000'000, 0);
+	tally.Add(ContainerStep::AddPlayer, 60'000'000, 0);
+	tally.Add(ContainerStep::AddOwner, 45'000'000, 0);
+	tally.Add(ContainerStep::Entry, 70'000'000, 0);
+	tally.Add(ContainerStep::Entry, 20'000'000, 0);
+	tally.Add(ContainerStep::Filter, 1'000'000, 0);
+	tally.Add(ContainerStep::Create, 4'000'000, 0);
+	tally.Add(ContainerStep::SetData, 6'000'000, 1'000'000);
+
+	CHECK(FormatBarterFillLine(tally) ==
+		  "I5 barterprobe fill: addplayer 1x 60.0 (perk 0.0) | addvendor 1x 45.0 (perk 0.0) | rest 5.0 (perk 0.0) || "
+		  "add: entry 2x 90.0 (perk 0.0) | filter 1x 1.0 (perk 0.0) | create 1x 4.0 (perk 0.0) | set 1x 6.0 (perk 1.0) | "
+		  "rest 4.0 (perk 0.0)");
 }

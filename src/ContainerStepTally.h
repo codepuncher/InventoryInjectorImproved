@@ -32,9 +32,10 @@ namespace InventoryInjectorImproved
 		Filter,
 		Create,
 		SetData,
+		Entry,
 	};
 
-	inline constexpr std::size_t kContainerStepCount = 19;
+	inline constexpr std::size_t kContainerStepCount = 20;
 
 	class ContainerStepTally
 	{
@@ -142,6 +143,25 @@ namespace InventoryInjectorImproved
 			Step(a_tally, "partial", ContainerStep::Partial), Step(a_tally, "fill", ContainerStep::Fill),
 			Step(a_tally, "bic", ContainerStep::BestInClass), Step(a_tally, "bicfinish", ContainerStep::BestInClassFinish),
 			Step(a_tally, "select", ContainerStep::Select), ContainerFormat::Rest(a_tally, kOuter, kInner));
+	}
+
+	[[nodiscard]] inline std::string FormatBarterFillLine(const ContainerStepTally& a_tally)
+	{
+		using ContainerFormat::Step;
+		constexpr std::array kFill{ ContainerStep::Fill };
+		constexpr std::array kAdds{ ContainerStep::AddPlayer, ContainerStep::AddOwner };
+		constexpr std::array kAddSteps{
+			ContainerStep::Entry,
+			ContainerStep::Filter,
+			ContainerStep::Create,
+			ContainerStep::SetData,
+		};
+
+		return std::format("I5 barterprobe fill: {} | {} | {} || add: {} | {} | {} | {} | {}", Step(a_tally, "addplayer", ContainerStep::AddPlayer),
+			Step(a_tally, "addvendor", ContainerStep::AddOwner), ContainerFormat::Rest(a_tally, kFill, kAdds),
+			Step(a_tally, "entry", ContainerStep::Entry), Step(a_tally, "filter", ContainerStep::Filter),
+			Step(a_tally, "create", ContainerStep::Create), Step(a_tally, "set", ContainerStep::SetData),
+			ContainerFormat::Rest(a_tally, kAdds, kAddSteps));
 	}
 
 	[[nodiscard]] inline std::string FormatPartialLine(const ContainerStepTally& a_tally)
