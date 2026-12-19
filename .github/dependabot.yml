@@ -1,11 +1,22 @@
 version: 2
 updates:
-  - package-ecosystem: "github-actions"
-    directories: ["/", "/.github/actions/*"]
+  - package-ecosystem: 'github-actions'
+    directories: ['/', '/.github/actions/*']
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
+    cooldown:
+      default-days: 21
     commit-message:
-      prefix: "chore(deps)"
+      prefix: 'chore(deps)'
     groups:
+      release-actions:
+        patterns:
+          - 'softprops/action-gh-release'
+          - 'orhun/git-cliff-action'
+          - 'Nexus-Mods/upload-action'
+      github-actions-patch:
+        patterns: ['*']
+        update-types: ['patch']
       github-actions:
-        patterns: ["*"]
+        patterns: ['*']
+        update-types: ['minor', 'major']
