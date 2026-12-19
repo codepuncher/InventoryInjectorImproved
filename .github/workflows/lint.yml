@@ -2,15 +2,6 @@ name: Lint
 
 on:
   pull_request:
-    paths:
-      - 'scripts/**'
-      - 'README.md'
-      - 'docs/**/*.md'
-      - '.vale.ini'
-      - '.vale/styles/**'
-      - 'dprint.json'
-      - 'lefthook.yml'
-      - '.github/workflows/lint.yml'
   push:
     branches: [main]
     paths:
@@ -27,8 +18,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  lint-changes:
+    runs-on: ubuntu-latest
+
+    permissions:
+      pull-requests: read
+
+    outputs:
+      lint: ${{ steps.filter.outputs.lint }}
+
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            lint:
+              - 'scripts/**'
+              - 'README.md'
+              - 'docs/**/*.md'
+              - '.vale.ini'
+              - '.vale/styles/**'
+              - 'dprint.json'
+              - 'lefthook.yml'
+              - '.github/workflows/lint.yml'
+
   shellcheck:
-    if: github.event_name != 'push'
+    needs: [lint-changes]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && needs.lint-changes.outputs.lint == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -41,6 +60,8 @@ jobs:
           path: "scripts/*.sh"
 
   markdown:
+    needs: [lint-changes]
+    if: github.event_name != 'pull_request' || needs.lint-changes.outputs.lint == 'true'
     runs-on: ubuntu-latest
 
     permissions:
@@ -57,7 +78,10 @@ jobs:
           cache-save: ${{ github.ref_name == github.event.repository.default_branch }}
 
   prose:
-    if: github.event_name != 'push'
+    needs: [lint-changes]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && needs.lint-changes.outputs.lint == 'true')
     runs-on: ubuntu-latest
 
     permissions:
