@@ -122,7 +122,7 @@ jobs:
           cache-prefix: vcpkg-tests
 
       - name: Configure and Build Tests
-        uses: lukka/run-cmake@5d55ea7949e25f69f0ecb516d8d572297e03a956 # v10.9
+        uses: lukka/run-cmake@76658db15ceac8e3f1de7c7f700a7d824914048a # v10.10
         with:
           configurePreset: test-windows
           buildPreset: test-windows
@@ -197,7 +197,7 @@ jobs:
         uses: ./.github/actions/setup-vcpkg
 
       - name: Configure and Build
-        uses: lukka/run-cmake@5d55ea7949e25f69f0ecb516d8d572297e03a956 # v10.9
+        uses: lukka/run-cmake@76658db15ceac8e3f1de7c7f700a7d824914048a # v10.10
         with:
           configurePreset: release-windows
           buildPreset: release-windows
@@ -322,7 +322,7 @@ jobs:
           cache-prefix: vcpkg-tidy-vs2022
 
       - name: Configure
-        uses: lukka/run-cmake@5d55ea7949e25f69f0ecb516d8d572297e03a956 # v10.9
+        uses: lukka/run-cmake@76658db15ceac8e3f1de7c7f700a7d824914048a # v10.10
         with:
           configurePreset: tidy-windows
         env:
