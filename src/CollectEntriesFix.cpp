@@ -3,15 +3,13 @@
 #include "CollectEntriesFix.h"
 
 #include "CraftStepTally.h"
-#include "EntryOrder.h"
 #include "Features.h"
+#include "GameInventory.h"
 
 #include <bit>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <span>
-#include <unordered_map>
 #include <vector>  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 
 namespace InventoryInjectorImproved::CollectEntriesFix
@@ -43,22 +41,6 @@ namespace InventoryInjectorImproved::CollectEntriesFix
 			return flag;
 		}
 
-		RE::TESContainer* BaseContainerOf(RE::TESObjectREFR* a_owner)
-		{
-			auto* const base = a_owner ? a_owner->GetBaseObject() : nullptr;
-			if (!base) {
-				return nullptr;
-			}
-			if (auto* const container = base->As<RE::TESObjectCONT>()) {
-				return container;
-			}
-			if (auto* const npc = base->As<RE::TESNPC>()) {
-				return npc;
-			}
-
-			return nullptr;
-		}
-
 		std::vector<RE::ExtraDataList*> ExtraListsOf(const RE::InventoryEntryData& a_entry)
 		{
 			std::vector<RE::ExtraDataList*> lists;
@@ -75,139 +57,27 @@ namespace InventoryInjectorImproved::CollectEntriesFix
 			return lists;
 		}
 
-		bool FirstListLeveled(const RE::InventoryEntryData& a_entry)
+		void CollectByWalk(RE::InventoryChanges& a_changes, RE::TESBoundObject* a_object, EntryArray& a_out)
 		{
-			if (!a_entry.extraLists) {
-				return false;
+			const InventoryWalk::HeapContextScope heapContext;
+			InventoryWalk::GameInventory          inventory{ a_changes };
+			if (!inventory.FirstEntry(a_object) && !inventory.InBase(a_object)) {
+				return;
 			}
-			for (const auto* const list : *a_entry.extraLists) {
-				return list && list->HasType(RE::ExtraDataType::kLeveledItem);
-			}
-
-			return false;
-		}
-
-		class InventoryIndex
-		{
-		public:
-			explicit InventoryIndex(RE::InventoryChanges& a_changes)
-			{
-				if (auto* const container = BaseContainerOf(a_changes.owner)) {
-					AddBase(*container);
-				}
-				if (a_changes.entryList) {
-					AddChanges(*a_changes.entryList);
-				}
-			}
-
-			[[nodiscard]] std::optional<EntryOrder::Position> PositionOf(const RE::TESBoundObject* a_object) const
-			{
-				const auto it = _facts.find(a_object);
-				if (it == _facts.end()) {
-					return std::nullopt;
-				}
-
-				return EntryOrder::PositionOf(it->second);
-			}
-
-			/**
-			 * Above the lookup's highest index: each object lists at most one entry per extra list plus one.
-			 */
-			[[nodiscard]] std::int32_t End() const { return _end; }
-
-			[[nodiscard]] bool HasRepeatedEntries() const { return _repeatedEntries; }
-
-		private:
-			void AddBase(const RE::TESContainer& a_container)
-			{
-				std::int32_t baseIndex = 0;
-				for (const auto* const object : std::span{ a_container.containerObjects, a_container.numContainerObjects }) {
-					if (!object) {
-						continue;
+			InventoryWalk::GameWalk walk{ inventory };
+			bool                    matched = false;
+			while (const auto answer = walk.Next()) {
+				if (answer->object != a_object) {
+					if (matched) {
+						return;
 					}
-					auto [it, inserted] = _facts.try_emplace(object->obj);
-					auto& facts = it->second;
-					facts.baseCount += object->count;
-					if (!inserted) {
-						continue;
-					}
-					facts.inBase = true;
-					facts.leveledList = object->obj && object->obj->Is(RE::FormType::LeveledItem);
-					facts.baseIndex = baseIndex++;
-					_end += 1;
+					continue;
+				}
+				matched = true;
+				if (auto* const entry = InventoryWalk::Build(*answer)) {
+					a_out.push_back(entry);
 				}
 			}
-
-			void AddChanges(RE::BSSimpleList<RE::InventoryEntryData*>& a_entries)
-			{
-				std::int32_t changesIndex = 0;
-				for (const auto* const entry : a_entries) {
-					if (!entry) {
-						break;
-					}
-					auto&      facts = _facts[entry->object];
-					const auto lists = static_cast<std::int32_t>(ExtraListsOf(*entry).size());
-					_end += 2 * (1 + lists);
-					if (facts.hasEntry) {
-						_repeatedEntries = true;
-						++changesIndex;
-						continue;
-					}
-					facts.hasEntry = true;
-					facts.countDelta = entry->countDelta;
-					facts.firstListLeveled = FirstListLeveled(*entry);
-					facts.changesIndex = changesIndex++;
-				}
-			}
-
-			std::unordered_map<const RE::TESBoundObject*, EntryOrder::ObjectFacts> _facts;
-			std::int32_t                                                           _end{ 0 };
-			bool                                                                   _repeatedEntries{ false };
-		};
-
-		/**
-		 * Must add the same entries as the game's collect. Returns false,
-		 * having added nothing, when the lookup's order can't be trusted.
-		 */
-		bool CollectBySearch(RE::InventoryChanges& a_changes, RE::TESBoundObject* a_object, EntryArray& a_out)
-		{
-			const InventoryIndex index{ a_changes };
-			if (index.HasRepeatedEntries()) {
-				return false;
-			}
-			const auto target = index.PositionOf(a_object);
-			if (!target) {
-				return true;
-			}
-			const auto classify = [&](const RE::InventoryEntryData* a_entry) {
-				if (!a_entry) {
-					return EntryOrder::Probe::NotBefore;
-				}
-				const auto position = index.PositionOf(a_entry->object);
-				if (!position) {
-					return EntryOrder::Probe::Unknown;
-				}
-
-				return *position < *target ? EntryOrder::Probe::Before : EntryOrder::Probe::NotBefore;
-			};
-			const auto start = EntryOrder::LowerBound(index.End(), [&](std::int32_t a_index) {
-				const EntryPtr entry{ a_changes.GetInventoryItemAt(a_index) };
-
-				return classify(entry.get());
-			});
-			if (!start) {
-				return false;
-			}
-			EntryPtr first{ a_changes.GetInventoryItemAt(*start) };
-			if (classify(first.get()) != EntryOrder::Probe::NotBefore) {
-				return false;
-			}
-			for (auto i = *start + 1; first && first->object == a_object; ++i) {
-				a_out.push_back(first.release());
-				first.reset(a_changes.GetInventoryItemAt(i));
-			}
-
-			return true;
 		}
 
 		void Verify(RE::InventoryChanges* a_changes, RE::TESBoundObject* a_object, const EntryArray& a_out, std::uint32_t a_first)
@@ -244,12 +114,7 @@ namespace InventoryInjectorImproved::CollectEntriesFix
 				return;
 			}
 			const auto first = a_out->size();
-			if (!CollectBySearch(*a_changes, a_object, *a_out)) {
-				logger::debug("CollectEntriesFix: {:08X} not placed, used the game's collect", a_object->GetFormID());
-				OriginalCollect()(a_changes, a_object, a_out);
-
-				return;
-			}
+			CollectByWalk(*a_changes, a_object, *a_out);
 			if (VerifyFlag()) {
 				Verify(a_changes, a_object, *a_out, first);
 			}
