@@ -12,6 +12,7 @@
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InvalidateMemo.h"
 #include "ItemCardPass.h"
+#include "ItemLogProbe.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ListStepProbe.h"
 #include "PluginAPI.h"
 #include "TrampolineBudget.h"   // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
@@ -108,6 +109,7 @@ void OnDataLoaded()
 	InventoryInjectorImproved::CraftingListPass::Install();
 	InventoryInjectorImproved::ContainerListPass::Install();
 	InventoryInjectorImproved::BarterListPass::Install();
+	InventoryInjectorImproved::ItemLogProbe::Install();
 }
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
@@ -133,6 +135,12 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 				InventoryInjectorImproved::PluginAPI::BroadcastAPI(SKSE::GetMessagingInterface());
 			} else if (a_msg->type == SKSE::MessagingInterface::kDataLoaded) {
 				OnDataLoaded();
+			} else if (a_msg->type == SKSE::MessagingInterface::kPreLoadGame && a_msg->data) {
+				InventoryInjectorImproved::ItemLogProbe::NotePreLoad({ static_cast<const char*>(a_msg->data), a_msg->dataLen });
+			} else if (a_msg->type == SKSE::MessagingInterface::kPostLoadGame) {
+				InventoryInjectorImproved::ItemLogProbe::NotePostLoad();
+			} else if (a_msg->type == SKSE::MessagingInterface::kNewGame) {
+				InventoryInjectorImproved::ItemLogProbe::NoteNewGame();
 			}
 		})) {
 		logger::error("Failed to register messaging listener");

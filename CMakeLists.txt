@@ -54,6 +54,7 @@ if(PLUGIN_TESTS_ONLY)
         test/CraftStepTallyTests.cpp
         test/ContainerStepTallyTests.cpp
         test/InventoryWalkTests.cpp
+        test/ItemLogFormatTests.cpp
         test/CategoryFlagsTests.cpp
         test/InvalidateFingerprintTests.cpp
         test/SkyUIConfigTests.cpp
@@ -169,7 +170,8 @@ else()
                     src/PerkEntryProbe.cpp
                     src/CraftingSubMenuProbe.cpp
                     src/CraftConfirmProbe.cpp
-                    src/ContainerRebuildProbe.cpp)
+                    src/ContainerRebuildProbe.cpp
+                    src/ItemLogProbe.cpp)
         target_compile_definitions(${PROJECT_NAME} PRIVATE I5_FRAME_PROBE)
     endif()
 

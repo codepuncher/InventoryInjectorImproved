@@ -52,6 +52,7 @@ pre-commit:
         - "src/CraftingSubMenuProbe.cpp"
         - "src/CraftConfirmProbe.cpp"
         - "src/ContainerRebuildProbe.cpp"
+        - "src/ItemLogProbe.cpp"
       run: clang-tidy -p build/tidy-linux --warnings-as-errors='*' {staged_files}
       fail_text: "clang-tidy reported issues (run ./scripts/build.sh first if build/tidy-linux is missing)"
     shellcheck:
