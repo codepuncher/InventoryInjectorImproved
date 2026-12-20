@@ -96,10 +96,12 @@ namespace InventoryInjectorImproved::ConsoleHook
 			switch (parsed.action) {
 			case Console::Action::kDisableAll:
 				Features::SetEnabled(false);
+				logger::info("i5 disable: all features disabled");
 				Print("I5: all features disabled");
 				return;
 			case Console::Action::kEnableAll:
 				Features::SetEnabled(true);
+				logger::info("i5 enable: all features enabled");
 				Print("I5: all features enabled");
 				return;
 			case Console::Action::kStatus:
@@ -107,22 +109,26 @@ namespace InventoryInjectorImproved::ConsoleHook
 				return;
 			case Console::Action::kDebugOn:
 				I4Hook::SetDebugLogging(true);
+				logger::info("i5 debug on");
 				Print("I5: debug logging ON (per-call timing -> InventoryInjectorImproved.log)");
 				return;
 			case Console::Action::kDebugOff:
 				I4Hook::SetDebugLogging(false);
+				logger::info("i5 debug off");
 				Print("I5: debug logging OFF");
 				return;
 			case Console::Action::kVerifyOn:
 				InvalidateListFix::SetVerify(true);
 				WornConditionHook::SetVerify(true);
 				CollectEntriesFix::SetVerify(true);
+				logger::info("i5 verify on");
 				Print("I5: verify ON (InvalidateListData flags, worn-gear answers and container transfers checked against vanilla -> InventoryInjectorImproved.log)");
 				return;
 			case Console::Action::kVerifyOff:
 				InvalidateListFix::SetVerify(false);
 				WornConditionHook::SetVerify(false);
 				CollectEntriesFix::SetVerify(false);
+				logger::info("i5 verify off");
 				Print("I5: verify OFF (fast path)");
 				return;
 			case Console::Action::kDisableCache:

@@ -5,6 +5,7 @@
 #include "ContainerStepTally.h"
 #include "CraftStepTally.h"
 #include "FrameProbe.h"
+#include "ItemLogProbe.h"
 #include "PerkEntryProbe.h"
 
 #include <array>
@@ -66,11 +67,25 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 		};
 
 		template <ProbeMenu M>
+		std::string ListSizes()
+		{
+			auto* const ui = RE::UI::GetSingleton();
+			if constexpr (M == ProbeMenu::Barter) {
+				const auto menu = ui ? ui->GetMenu<RE::BarterMenu>() : nullptr;
+
+				return ItemLogProbe::ListSizes(menu ? menu->GetRuntimeData().itemList : nullptr);
+			}
+			const auto menu = ui ? ui->GetMenu<RE::ContainerMenu>() : nullptr;
+
+			return ItemLogProbe::ListSizes(menu ? menu->GetRuntimeData().itemList : nullptr);
+		}
+
+		template <ProbeMenu M>
 		void Report()
 		{
 			auto& tally = Tally<M>();
 			if constexpr (M == ProbeMenu::Barter) {
-				logger::debug("{}", FormatBarterLine(tally));
+				logger::debug("{}{}", FormatBarterLine(tally), ListSizes<M>());
 				if (tally.Count(ContainerStep::Fill) > 0) {
 					logger::debug("{}", FormatBarterFillLine(tally));
 				}
@@ -78,7 +93,7 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 
 				return;
 			}
-			logger::debug("{}", FormatContainerLine(tally));
+			logger::debug("{}{}", FormatContainerLine(tally), ListSizes<M>());
 			if (tally.Count(ContainerStep::Partial) > 0) {
 				logger::debug("{}", FormatPartialLine(tally));
 			}
