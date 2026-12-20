@@ -119,6 +119,22 @@ namespace InventoryInjectorImproved::CollectEntriesFix
 				Verify(a_changes, a_object, *a_out, first);
 			}
 		}
+
+		bool InstallAt(REL::RelocationID a_function, std::size_t a_offset, std::string_view a_sped)
+		{
+			const REL::Relocation<std::uintptr_t>  site{ a_function, static_cast<std::ptrdiff_t>(a_offset) };
+			const auto                             address = site.address();
+			const std::span<const std::uint8_t, 5> bytes{ std::bit_cast<const std::uint8_t*>(address), 5 };
+			const auto                             target = DecodeCallTarget(bytes, address);
+			if (!target || *target != REL::Relocation<std::uintptr_t>{ REL::RelocationID(15867, 16107) }.address()) {
+				logger::warn("CollectEntriesFix: item lookup for {} is not the expected call, {} are not sped up", a_sped, a_sped);
+
+				return false;
+			}
+			OriginalCollect() = SKSE::GetTrampoline().write_call<5>(address, Collect);
+
+			return true;
+		}
 	}
 
 	void Install()
@@ -126,18 +142,13 @@ namespace InventoryInjectorImproved::CollectEntriesFix
 		if (InstalledFlag() || REL::Module::IsVR()) {
 			return;
 		}
-		const REL::Relocation<std::uintptr_t>  site{ REL::RelocationID(50228, 51157), REL::Relocate(0x71, 0x72) };
-		const auto                             address = site.address();
-		const std::span<const std::uint8_t, 5> bytes{ std::bit_cast<const std::uint8_t*>(address), 5 };
-		const auto                             target = DecodeCallTarget(bytes, address);
-		if (!target || *target != REL::Relocation<std::uintptr_t>{ REL::RelocationID(15867, 16107) }.address()) {
-			logger::warn("CollectEntriesFix: container item lookup is not the expected call, container transfers are not sped up");
-
+		const bool containers = InstallAt(REL::RelocationID(50228, 51157), REL::Relocate(0x71, 0x72), "container transfers");
+		const bool sales = InstallAt(REL::RelocationID(50019, 50960), REL::Relocate(0x71, 0x18E), "vendor sales");
+		if (!containers && !sales) {
 			return;
 		}
-		auto& trampoline = SKSE::GetTrampoline();
-		OriginalCollect() = trampoline.write_call<5>(address, Collect);
 		InstalledFlag() = true;
+		const auto& trampoline = SKSE::GetTrampoline();
 		logger::info("CollectEntriesFix: installed, trampoline {} of {} bytes used", trampoline.allocated_size(), trampoline.capacity());
 	}
 
