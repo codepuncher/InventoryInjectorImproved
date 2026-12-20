@@ -145,6 +145,7 @@ else()
         src/InvalidateMemo.cpp
         src/ItemCardPass.cpp
         src/PluginAPI.cpp
+        src/VendorFillFix.cpp
         src/WornConditionHook.cpp
         "${CMAKE_CURRENT_BINARY_DIR}/src/version.rc"
         USE_ADDRESS_LIBRARY)

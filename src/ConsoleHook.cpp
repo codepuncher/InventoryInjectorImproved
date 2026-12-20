@@ -10,6 +10,7 @@
 #include "I4Hook.h"
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "VendorFillFix.h"
 #include "WornConditionHook.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 
 #include <bit>
@@ -76,7 +77,9 @@ namespace InventoryInjectorImproved::ConsoleHook
 			        ", " + FeatureState("Skip redundant SkyUI refreshes", features && InvalidateMemo::IsEnabled()) +
 			        ", " + FeatureState("Faster container transfers", features && CollectEntriesFix::IsInstalled()) +
 			        ", " + FeatureState("Faster container refresh", features && ContainerListPass::IsInstalled()) +
-			        ", " + FeatureState("Faster vendor refresh", features && BarterListPass::IsInstalled());
+			        ", " + FeatureState("Faster vendor refresh", features && BarterListPass::IsInstalled()) +
+			        ", " + FeatureState("Faster vendor purchases", features && VendorFillFix::IsInstalled()) +
+			        (VendorFillFix::IsBlocked() ? " (another mod changes the game's inventory lookup)" : "");
 
 			const auto timing = I4Hook::GetTimingStats();
 			if (!timing.last.valid) {
@@ -121,13 +124,15 @@ namespace InventoryInjectorImproved::ConsoleHook
 				InvalidateListFix::SetVerify(true);
 				WornConditionHook::SetVerify(true);
 				CollectEntriesFix::SetVerify(true);
+				VendorFillFix::SetVerify(true);
 				logger::info("i5 verify on");
-				Print("I5: verify ON (InvalidateListData flags, worn-gear answers and container transfers checked against vanilla -> InventoryInjectorImproved.log)");
+				Print("I5: verify ON (InvalidateListData flags, worn-gear answers, container transfers and vendor lists checked against vanilla -> InventoryInjectorImproved.log)");
 				return;
 			case Console::Action::kVerifyOff:
 				InvalidateListFix::SetVerify(false);
 				WornConditionHook::SetVerify(false);
 				CollectEntriesFix::SetVerify(false);
+				VendorFillFix::SetVerify(false);
 				logger::info("i5 verify off");
 				Print("I5: verify OFF (fast path)");
 				return;
