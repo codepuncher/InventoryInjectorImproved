@@ -7,6 +7,7 @@
 #include "CraftingSubMenuProbe.h"
 #include "FrameSpike.h"
 #include "PerkEntryProbe.h"
+#include "SourceStamp.h"
 
 #include <atomic>
 #include <utility>
@@ -219,6 +220,11 @@ namespace InventoryInjectorImproved::FrameProbe
 			OriginalUpdate()(a_main, a_delta);
 			OnFrame();
 		}
+	}
+
+	void LogBuildSource()
+	{
+		logger::info("FrameProbe: built from {} source {}", SourceStamp::kCommit, SourceStamp::kSourceHash);
 	}
 
 	void Install()

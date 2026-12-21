@@ -174,6 +174,18 @@ else()
                     src/ContainerRebuildProbe.cpp
                     src/ItemLogProbe.cpp)
         target_compile_definitions(${PROJECT_NAME} PRIVATE I5_FRAME_PROBE)
+
+        set(_source_stamp "${CMAKE_CURRENT_BINARY_DIR}/src/SourceStamp.h")
+        set(_source_stamp_command "${CMAKE_COMMAND}" "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+                                  "-DOUTPUT=${_source_stamp}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/SourceStamp.cmake")
+        # The clang-tidy CI job configures without building, so the header must exist after configure.
+        execute_process(COMMAND ${_source_stamp_command} COMMAND_ERROR_IS_FATAL ANY)
+        add_custom_target(
+            SourceStamp
+            COMMAND ${_source_stamp_command}
+            BYPRODUCTS "${_source_stamp}"
+            VERBATIM)
+        add_dependencies(${PROJECT_NAME} SourceStamp)
     endif()
 
     target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
