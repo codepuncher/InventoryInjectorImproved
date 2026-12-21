@@ -11,6 +11,7 @@ namespace InventoryInjectorImproved
 	inline constexpr std::size_t kConsoleHookVeneers = 1;
 	inline constexpr std::size_t kContainerListPassVeneers = 5;
 	inline constexpr std::size_t kCraftingListPassVeneers = 1;
+	inline constexpr std::size_t kVendorFillFixVeneers = 2;
 
 #ifdef I5_FRAME_PROBE
 	inline constexpr std::size_t kFrameProbeVeneers = 2;
@@ -22,7 +23,7 @@ namespace InventoryInjectorImproved
 	inline constexpr std::size_t kContainerRebuildProbeVeneers = 0;
 #endif
 
-	inline constexpr std::size_t kTrampolineSize = (kBarterListPassVeneers + kCollectEntriesFixVeneers + kConsoleHookVeneers + kContainerListPassVeneers + kCraftingListPassVeneers + kFrameProbeVeneers + kCraftConfirmProbeVeneers +
+	inline constexpr std::size_t kTrampolineSize = (kBarterListPassVeneers + kCollectEntriesFixVeneers + kConsoleHookVeneers + kContainerListPassVeneers + kCraftingListPassVeneers + kVendorFillFixVeneers + kFrameProbeVeneers + kCraftConfirmProbeVeneers +
 													   kContainerRebuildProbeVeneers) *
 	                                               kCallVeneerSize;
 }

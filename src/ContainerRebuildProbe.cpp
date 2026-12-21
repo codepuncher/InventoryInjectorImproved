@@ -206,6 +206,7 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 			std::uint64_t    seTarget;
 			std::uint64_t    aeTarget;
 			void (*write)(std::uintptr_t);
+			bool chainable = false;
 		};
 
 		constexpr std::uint64_t kSeMessage = 50197;
@@ -263,8 +264,8 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 			Site{ .name = "barter select", .seFunction = kSeBarterRebuild, .aeFunction = kAeBarterRebuild, .seOffset = 0x13A, .aeOffset = 0x31B, .seTarget = 50938, .aeTarget = 51815, .write = BarterSelectHook::Write },
 			Site{ .name = "barter add player", .seFunction = kSeBarterFill, .aeFunction = kAeBarterFill, .seOffset = 0xF1, .aeOffset = 0xBC, .seTarget = kSeBarterAdd, .aeTarget = kAeBarterAdd, .write = BarterAddPlayerHook::Write },
 			Site{ .name = "barter add vendor", .seFunction = kSeBarterFill, .aeFunction = kAeBarterFill, .seOffset = 0x14A, .aeOffset = 0x108, .seTarget = kSeBarterAdd, .aeTarget = kAeBarterAdd, .write = BarterAddVendorHook::Write },
-			Site{ .name = "barter entry 1", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0x96, .aeOffset = 0x8A, .seTarget = 15866, .aeTarget = 16106, .write = BarterEntryHook<0>::Write },
-			Site{ .name = "barter entry 2", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0xFC, .aeOffset = 0xEC, .seTarget = 15866, .aeTarget = 16106, .write = BarterEntryHook<1>::Write },
+			Site{ .name = "barter entry 1", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0x96, .aeOffset = 0x8A, .seTarget = 15866, .aeTarget = 16106, .write = BarterEntryHook<0>::Write, .chainable = true },
+			Site{ .name = "barter entry 2", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0xFC, .aeOffset = 0xEC, .seTarget = 15866, .aeTarget = 16106, .write = BarterEntryHook<1>::Write, .chainable = true },
 			Site{ .name = "barter filter", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0xB6, .aeOffset = 0xA6, .seTarget = 50061, .aeTarget = 51001, .write = BarterFilterHook::Write },
 			Site{ .name = "barter create", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0xCA, .aeOffset = 0xBA, .seTarget = 50071, .aeTarget = 51011, .write = BarterCreateHook::Write },
 			Site{ .name = "barter set", .seFunction = kSeBarterAdd, .aeFunction = kAeBarterAdd, .seOffset = 0xD6, .aeOffset = 0xC6, .seTarget = 50942, .aeTarget = 51819, .write = BarterSetDataHook::Write },
@@ -307,7 +308,11 @@ namespace InventoryInjectorImproved::ContainerRebuildProbe
 				continue;
 			}
 			const std::span<const std::uint8_t, 5> bytes{ std::bit_cast<const std::uint8_t*>(address), 5 };
-			if (DecodeCallTarget(bytes, address) != TargetAddress(site)) {
+			const auto                             target = DecodeCallTarget(bytes, address);
+			const bool                             hookedElsewhere = target && (*target < text.address() || *target >= text.address() + text.size());
+			if (hookedElsewhere && site.chainable) {
+				logger::info("ContainerRebuildProbe: {} site already calls into another hook; chaining onto it", site.name);
+			} else if (target != TargetAddress(site)) {
 				logger::warn("ContainerRebuildProbe: {} site holds {:02X} {:02X} {:02X} {:02X} {:02X}, not the expected call; skipping it",
 					site.name, bytes[0], bytes[1], bytes[2], bytes[3], bytes[4]);
 				continue;
