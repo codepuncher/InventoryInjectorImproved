@@ -2,6 +2,7 @@
 
 #include "BarterListPass.h"
 
+#include "BarterChestUpdate.h"
 #include "CraftStepTally.h"
 #include "GameCode.h"
 #include "WornConditionHook.h"
@@ -47,10 +48,15 @@ namespace InventoryInjectorImproved::BarterListPass
 		{
 			static inline REL::Relocation<RebuildFn> original;
 
+			static void CallOriginal(RE::BarterMenu* a_menu)
+			{
+				original(a_menu);
+			}
+
 			static void Thunk(RE::BarterMenu* a_menu)
 			{
 				const WornConditionHook::PassScope scope;
-				original(a_menu);
+				BarterChestUpdate::Rebuild(a_menu, CallOriginal);
 			}
 		};
 

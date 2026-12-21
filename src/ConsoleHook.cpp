@@ -2,8 +2,9 @@
 
 #include "ConsoleHook.h"
 
+#include "BarterChestUpdate.h"
 #include "BarterListPass.h"
-#include "CollectEntriesFix.h"
+#include "CollectEntriesFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ConsoleCommand.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ContainerListPass.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "Features.h"
@@ -79,6 +80,7 @@ namespace InventoryInjectorImproved::ConsoleHook
 			        ", " + FeatureState("Faster container refresh", features && ContainerListPass::IsInstalled()) +
 			        ", " + FeatureState("Faster vendor refresh", features && BarterListPass::IsInstalled()) +
 			        ", " + FeatureState("Faster vendor purchases", features && VendorFillFix::IsInstalled()) +
+			        ", " + FeatureState("Only update changed rows on a purchase", features && BarterChestUpdate::IsInstalled()) +
 			        (VendorFillFix::IsBlocked() ? " (another mod changes the game's inventory lookup)" : "");
 
 			const auto timing = I4Hook::GetTimingStats();
@@ -125,14 +127,16 @@ namespace InventoryInjectorImproved::ConsoleHook
 				WornConditionHook::SetVerify(true);
 				CollectEntriesFix::SetVerify(true);
 				VendorFillFix::SetVerify(true);
+				BarterChestUpdate::SetVerify(true);
 				logger::info("i5 verify on");
-				Print("I5: verify ON (InvalidateListData flags, worn-gear answers, container transfers and vendor lists checked against vanilla -> InventoryInjectorImproved.log)");
+				Print("I5: verify ON (InvalidateListData flags, worn-gear answers, container transfers, vendor lists and vendor list updates checked against vanilla -> InventoryInjectorImproved.log)");
 				return;
 			case Console::Action::kVerifyOff:
 				InvalidateListFix::SetVerify(false);
 				WornConditionHook::SetVerify(false);
 				CollectEntriesFix::SetVerify(false);
 				VendorFillFix::SetVerify(false);
+				BarterChestUpdate::SetVerify(false);
 				logger::info("i5 verify off");
 				Print("I5: verify OFF (fast path)");
 				return;
