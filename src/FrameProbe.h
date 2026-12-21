@@ -20,6 +20,8 @@ namespace InventoryInjectorImproved::FrameProbe
 	 */
 	void Install();
 
+	void LogBuildSource();
+
 	[[nodiscard]] bool OnMainThread();
 
 	void NoteRefresh(const char* a_menu, std::uint32_t a_count);
@@ -50,6 +52,7 @@ namespace InventoryInjectorImproved::FrameProbe
 	}
 #else
 	inline void Install() {}
+	inline void LogBuildSource() {}
 	inline void NoteRefresh([[maybe_unused]] const char* a_menu, [[maybe_unused]] std::uint32_t a_count) {}
 	inline void NoteProcessList([[maybe_unused]] std::int64_t a_totalUs, [[maybe_unused]] std::int64_t a_i4Us) {}
 

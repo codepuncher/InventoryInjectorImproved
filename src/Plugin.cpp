@@ -124,6 +124,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 		return false;
 	}
 	logger::info("{} v{} loaded", plugin->GetName(), plugin->GetVersion());
+	InventoryInjectorImproved::FrameProbe::LogBuildSource();
 
 	const auto* messaging = SKSE::GetMessagingInterface();
 	if (!messaging) {
