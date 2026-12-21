@@ -58,7 +58,8 @@ if(PLUGIN_TESTS_ONLY)
         test/CategoryFlagsTests.cpp
         test/InvalidateFingerprintTests.cpp
         test/SkyUIConfigTests.cpp
-        test/WornConditionCacheTests.cpp)
+        test/WornConditionCacheTests.cpp
+        test/BarterRowDiffTests.cpp)
 
     target_include_directories(${PROJECT_NAME}Tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
@@ -130,6 +131,7 @@ else()
         SOURCES
         src/Plugin.cpp
         src/I4Hook.cpp
+        src/BarterChestUpdate.cpp
         src/BarterListPass.cpp
         src/CollectEntriesFix.cpp
         src/ContainerListPass.cpp

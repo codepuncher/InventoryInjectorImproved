@@ -1,5 +1,6 @@
 #include "PCH.h"
 
+#include "BarterChestUpdate.h"
 #include "BarterListPass.h"
 #include "CollectEntriesFix.h"
 #include "ConsoleHook.h"
@@ -10,7 +11,7 @@
 #include "FrameProbe.h"
 #include "I4Hook.h"
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
-#include "InvalidateMemo.h"
+#include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ItemCardPass.h"
 #include "ItemLogProbe.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ListStepProbe.h"
@@ -110,6 +111,7 @@ void OnDataLoaded()
 	InventoryInjectorImproved::CraftingListPass::Install();
 	InventoryInjectorImproved::ContainerListPass::Install();
 	InventoryInjectorImproved::BarterListPass::Install();
+	InventoryInjectorImproved::BarterChestUpdate::Install();
 	InventoryInjectorImproved::ItemLogProbe::Install();
 }
 

@@ -30,6 +30,8 @@ no game data and ships no SWFs, so it has no file conflicts.
   your armor perk checks for every armor item in SkyUI's list. I5 asks each of those questions
   once per list update and reuses the answer, cutting several hundred milliseconds from the freeze
   with large inventories.
+- **Only update changed rows on a purchase:** most of a vendor's stock sits in a hidden merchant chest, and Skyrim rebuilds the whole barter list after you buy anything from it.
+  I5 lets the game update only the rows that changed, as it already does when you sell.
 
 ## Requirements
 
