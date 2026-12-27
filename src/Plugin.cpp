@@ -15,6 +15,7 @@
 #include "ItemCardPass.h"
 #include "ItemLogProbe.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ListStepProbe.h"
+#include "MenuOpenProbe.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "PluginAPI.h"
 #include "TrampolineBudget.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "VendorFillFix.h"
@@ -113,6 +114,7 @@ void OnDataLoaded()
 	InventoryInjectorImproved::BarterListPass::Install();
 	InventoryInjectorImproved::BarterChestUpdate::Install();
 	InventoryInjectorImproved::ItemLogProbe::Install();
+	InventoryInjectorImproved::MenuOpenProbe::Install();
 }
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)

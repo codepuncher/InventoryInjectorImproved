@@ -55,6 +55,7 @@ if(PLUGIN_TESTS_ONLY)
         test/ContainerStepTallyTests.cpp
         test/InventoryWalkTests.cpp
         test/ItemLogFormatTests.cpp
+        test/MenuOpenTimelineTests.cpp
         test/CategoryFlagsTests.cpp
         test/InvalidateFingerprintTests.cpp
         test/SkyUIConfigTests.cpp
@@ -174,7 +175,8 @@ else()
                     src/CraftingSubMenuProbe.cpp
                     src/CraftConfirmProbe.cpp
                     src/ContainerRebuildProbe.cpp
-                    src/ItemLogProbe.cpp)
+                    src/ItemLogProbe.cpp
+                    src/MenuOpenProbe.cpp)
         target_compile_definitions(${PROJECT_NAME} PRIVATE I5_FRAME_PROBE)
 
         set(_source_stamp "${CMAKE_CURRENT_BINARY_DIR}/src/SourceStamp.h")
