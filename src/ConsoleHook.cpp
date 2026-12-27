@@ -11,7 +11,7 @@
 #include "I4Hook.h"
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
-#include "VendorFillFix.h"
+#include "ListFillFix.h"
 #include "WornConditionHook.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 
 #include <bit>
@@ -79,9 +79,11 @@ namespace InventoryInjectorImproved::ConsoleHook
 			        ", " + FeatureState("Faster container transfers", features && CollectEntriesFix::IsInstalled()) +
 			        ", " + FeatureState("Faster container refresh", features && ContainerListPass::IsInstalled()) +
 			        ", " + FeatureState("Faster vendor refresh", features && BarterListPass::IsInstalled()) +
-			        ", " + FeatureState("Faster vendor purchases", features && VendorFillFix::IsInstalled()) +
+			        ", " + FeatureState("Faster vendor purchases", features && ListFillFix::IsInstalled(ListFillFix::List::Vendor)) +
+			        ", " + FeatureState("Faster container opening", features && ListFillFix::IsInstalled(ListFillFix::List::Container)) +
+			        ", " + FeatureState("Faster inventory opening", features && ListFillFix::IsInstalled(ListFillFix::List::Inventory)) +
 			        ", " + FeatureState("Only update changed rows on a purchase", features && BarterChestUpdate::IsInstalled()) +
-			        (VendorFillFix::IsBlocked() ? " (another mod changes the game's inventory lookup)" : "");
+			        (ListFillFix::IsBlocked() ? " (another mod changes the game's inventory lookup)" : "");
 
 			const auto timing = I4Hook::GetTimingStats();
 			if (!timing.last.valid) {
@@ -126,16 +128,16 @@ namespace InventoryInjectorImproved::ConsoleHook
 				InvalidateListFix::SetVerify(true);
 				WornConditionHook::SetVerify(true);
 				CollectEntriesFix::SetVerify(true);
-				VendorFillFix::SetVerify(true);
+				ListFillFix::SetVerify(true);
 				BarterChestUpdate::SetVerify(true);
 				logger::info("i5 verify on");
-				Print("I5: verify ON (InvalidateListData flags, worn-gear answers, container transfers, vendor lists and vendor list updates checked against vanilla -> InventoryInjectorImproved.log)");
+				Print("I5: verify ON (InvalidateListData flags, worn-gear answers, container transfers, vendor, container and inventory lists and vendor list updates checked against vanilla -> InventoryInjectorImproved.log)");
 				return;
 			case Console::Action::kVerifyOff:
 				InvalidateListFix::SetVerify(false);
 				WornConditionHook::SetVerify(false);
 				CollectEntriesFix::SetVerify(false);
-				VendorFillFix::SetVerify(false);
+				ListFillFix::SetVerify(false);
 				BarterChestUpdate::SetVerify(false);
 				logger::info("i5 verify off");
 				Print("I5: verify OFF (fast path)");
