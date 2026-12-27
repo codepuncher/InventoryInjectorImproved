@@ -63,9 +63,10 @@ namespace InventoryInjectorImproved
 		Message,
 		Advance,
 		Display,
+		Create,
 	};
 
-	inline constexpr std::size_t kBucketCount = 4;
+	inline constexpr std::size_t kBucketCount = 5;
 
 	struct TimedCalls
 	{
@@ -223,6 +224,19 @@ namespace InventoryInjectorImproved
 		return (std::max)(0.0, a_frame.frameMs - inMenu);
 	}
 
+	[[nodiscard]] inline std::optional<double> MedianFrameMs(std::span<const double> a_frames)
+	{
+		constexpr std::size_t kMinFrames = 8;
+		if (a_frames.size() < kMinFrames) {
+			return std::nullopt;
+		}
+		std::vector<double> sorted(a_frames.begin(), a_frames.end());
+		std::ranges::sort(sorted);
+		const std::size_t mid = sorted.size() / 2;
+
+		return sorted.size() % 2 == 0 ? (sorted[mid - 1] + sorted[mid]) / 2.0 : sorted[mid];
+	}
+
 	struct BurstSummary
 	{
 		std::string           menu;
@@ -240,7 +254,6 @@ namespace InventoryInjectorImproved
 	public:
 		static constexpr std::uint32_t kQuietFrames = 4;
 		static constexpr std::uint32_t kMaxFrames = 600;
-		static constexpr std::size_t   kMinBaselineFrames = 8;
 		static constexpr std::size_t   kBaselineReuseFrames = 16;
 
 		std::optional<BurstSummary> OnRefresh(std::string_view a_menu, std::uint32_t a_count, std::span<const double> a_preFrames)
@@ -253,7 +266,7 @@ namespace InventoryInjectorImproved
 				const bool reuse = _lastBaseline && _lastMenu == a_menu && _framesSinceClose < kBaselineReuseFrames;
 				_open.emplace();
 				_open->menu = a_menu;
-				_open->baselineMs = reuse ? _lastBaseline : Baseline(a_preFrames);
+				_open->baselineMs = reuse ? _lastBaseline : MedianFrameMs(a_preFrames);
 			}
 			_open->count = a_count;
 			++_open->refreshes;
@@ -294,18 +307,6 @@ namespace InventoryInjectorImproved
 		[[nodiscard]] bool IsOpen() const { return _open.has_value(); }
 
 	private:
-		static std::optional<double> Baseline(std::span<const double> a_frames)
-		{
-			if (a_frames.size() < kMinBaselineFrames) {
-				return std::nullopt;
-			}
-			std::vector<double> sorted(a_frames.begin(), a_frames.end());
-			std::ranges::sort(sorted);
-			const std::size_t mid = sorted.size() / 2;
-
-			return sorted.size() % 2 == 0 ? (sorted[mid - 1] + sorted[mid]) / 2.0 : sorted[mid];
-		}
-
 		BurstSummary Close()
 		{
 			BurstSummary out = std::move(*_open);
@@ -333,6 +334,21 @@ namespace InventoryInjectorImproved
 		std::size_t                 _framesSinceClose{ kBaselineReuseFrames };
 	};
 
+	[[nodiscard]] inline std::string FormatListSteps(const std::array<TimedCalls, kListStepCount>& a_steps)
+	{
+		if (std::ranges::none_of(a_steps, [](const TimedCalls& a_step) { return a_step.TotalCount() != 0; })) {
+			return {};
+		}
+		std::string out = " | list";
+		for (std::size_t i = 0; i < kListStepCount; ++i) {
+			if (a_steps[i].TotalCount() != 0) {
+				out += std::format(" {} {}x {:.1f}", kListStepNames[i], a_steps[i].TotalCount(), a_steps[i].TotalMs());
+			}
+		}
+
+		return out + " ms";
+	}
+
 	[[nodiscard]] inline std::string FormatBurst(const BurstSummary& a_s)
 	{
 		const auto at = [](const auto& a_array, Bucket a_bucket) { return a_array[static_cast<std::size_t>(a_bucket)]; };
@@ -357,15 +373,7 @@ namespace InventoryInjectorImproved
 			t.invld.TotalCount(), perCall(t.invld.TotalMs(), t.invld.TotalCount()), calls(t.invld),
 			t.plist.TotalCount(), perCall(t.plist.TotalMs(), t.plist.TotalCount()), perCall(t.plistI4Ms, t.plist.TotalCount()), calls(t.plist),
 			at(p.bucketMs, Bucket::Message), at(p.bucketMs, Bucket::Advance), at(p.bucketMs, Bucket::Display), OutsideMs(p));
-		if (std::ranges::any_of(t.steps, [](const TimedCalls& a_step) { return a_step.TotalCount() != 0; })) {
-			line += " | list";
-			for (std::size_t i = 0; i < kListStepCount; ++i) {
-				if (t.steps[i].TotalCount() != 0) {
-					line += std::format(" {} {}x {:.1f}", kListStepNames[i], t.steps[i].TotalCount(), t.steps[i].TotalMs());
-				}
-			}
-			line += " ms";
-		}
+		line += FormatListSteps(t.steps);
 		if (std::ranges::any_of(t.offThread, [](std::uint32_t a_n) { return a_n != 0; })) {
 			line += std::format(" | offthread {}", counts(t.offThread));
 		}

@@ -6,6 +6,7 @@
 #include "CraftConfirmProbe.h"
 #include "CraftingSubMenuProbe.h"
 #include "FrameSpike.h"
+#include "MenuOpenProbe.h"
 #include "PerkEntryProbe.h"
 #include "SourceStamp.h"
 
@@ -29,6 +30,7 @@ namespace InventoryInjectorImproved::FrameProbe
 			FrameRecord                                          current;
 			BurstTracker                                         burst;
 			std::atomic<std::thread::id>                         mainThread;
+			std::atomic<double>                                  normalFrameMs{ 0.0 };
 			std::array<std::atomic<std::uint32_t>, kBucketCount> offThread{};
 		};
 
@@ -49,11 +51,6 @@ namespace InventoryInjectorImproved::FrameProbe
 		bool DebugOn()
 		{
 			return spdlog::should_log(spdlog::level::debug);
-		}
-
-		double NowMs() noexcept
-		{
-			return std::chrono::duration<double, std::milli>(clock::now().time_since_epoch()).count();
 		}
 
 		void LogSummary(const std::optional<BurstSummary>& a_summary)
@@ -129,7 +126,11 @@ namespace InventoryInjectorImproved::FrameProbe
 			static RE::UI_MESSAGE_RESULTS ProcessMessage(RE::IMenu* a_this, RE::UIMessage& a_message)
 			{
 				if (!ShouldTime(Bucket::Message)) {
-					return OriginalProcessMessage()(a_this, a_message);
+					const auto start = MenuOpenProbe::OffThreadStart();
+					const auto result = OriginalProcessMessage()(a_this, a_message);
+					MenuOpenProbe::NoteOffThread(Bucket::Message, start);
+
+					return result;
 				}
 				const BucketScope                  scope{ Bucket::Message };
 				const PerkEntryProbe::RequestScope perks;
@@ -173,9 +174,11 @@ namespace InventoryInjectorImproved::FrameProbe
 
 		void ResetState(ProbeState& a_s)
 		{
+			MenuOpenProbe::Reset();
 			PerkEntryProbe::ClearTallies();
 			a_s.burst.Reset();
 			a_s.ring.Clear();
+			a_s.normalFrameMs.store(0.0, std::memory_order_relaxed);
 			a_s.lastFrame = clock::time_point{};
 			a_s.current = FrameRecord{};
 			a_s.buckets = BucketClock{};
@@ -209,6 +212,8 @@ namespace InventoryInjectorImproved::FrameProbe
 
 			frame.frameMs = std::chrono::duration<double, std::milli>(now - previous).count();
 			s.ring.Push(frame.frameMs);
+			s.normalFrameMs.store(MedianFrameMs(s.ring.Snapshot()).value_or(0.0), std::memory_order_relaxed);
+			MenuOpenProbe::OnFrame(frame, NowMs());
 			LogSummary(s.burst.OnFrame(frame));
 			if (!s.burst.IsOpen()) {
 				PerkEntryProbe::ClearTallies();
@@ -262,6 +267,29 @@ namespace InventoryInjectorImproved::FrameProbe
 	bool OnMainThread()
 	{
 		return std::this_thread::get_id() == State().mainThread.load(std::memory_order_relaxed);
+	}
+
+	double NowMs() noexcept
+	{
+		return std::chrono::duration<double, std::milli>(clock::now().time_since_epoch()).count();
+	}
+
+	std::optional<double> NormalFrameMs()
+	{
+		const auto ms = State().normalFrameMs.load(std::memory_order_relaxed);
+
+		return ms > 0.0 ? std::optional(ms) : std::nullopt;
+	}
+
+	CreateScope::CreateScope() :
+		_clock(State().buckets)
+	{
+		_clock.Enter(Bucket::Create, NowMs());
+	}
+
+	CreateScope::~CreateScope()
+	{
+		_clock.Exit(NowMs());
 	}
 
 	void NoteRefresh(const char* a_menu, std::uint32_t a_count)

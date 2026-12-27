@@ -7,6 +7,7 @@
 #	include "FrameSpike.h"
 
 #	include <chrono>
+#	include <optional>
 
 #	include <spdlog/spdlog.h>
 #endif
@@ -23,6 +24,24 @@ namespace InventoryInjectorImproved::FrameProbe
 	void LogBuildSource();
 
 	[[nodiscard]] bool OnMainThread();
+
+	[[nodiscard]] double NowMs() noexcept;
+
+	[[nodiscard]] std::optional<double> NormalFrameMs();
+
+	class CreateScope
+	{
+	public:
+		CreateScope();
+		~CreateScope();
+		CreateScope(const CreateScope&) = delete;
+		CreateScope(CreateScope&&) = delete;
+		CreateScope& operator=(const CreateScope&) = delete;
+		CreateScope& operator=(CreateScope&&) = delete;
+
+	private:
+		BucketClock& _clock;
+	};
 
 	void NoteRefresh(const char* a_menu, std::uint32_t a_count);
 
