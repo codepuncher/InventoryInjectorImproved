@@ -14,11 +14,11 @@
 #include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ItemCardPass.h"
 #include "ItemLogProbe.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "ListFillFix.h"   // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ListStepProbe.h"
 #include "MenuOpenProbe.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "PluginAPI.h"
-#include "TrampolineBudget.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
-#include "VendorFillFix.h"
+#include "TrampolineBudget.h"   // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "WornConditionHook.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 
 void SetupLog()
@@ -177,7 +177,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 
 	InventoryInjectorImproved::ConsoleHook::Install();
 	InventoryInjectorImproved::CollectEntriesFix::Install();
-	InventoryInjectorImproved::VendorFillFix::Install();
+	InventoryInjectorImproved::ListFillFix::Install();
 	InventoryInjectorImproved::FavoritesCrashFix::Install();
 	InventoryInjectorImproved::FavoritesKeywords::Install();
 	InventoryInjectorImproved::FrameProbe::Install();
