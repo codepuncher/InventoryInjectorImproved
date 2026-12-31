@@ -11,6 +11,7 @@
 #include "I4Hook.h"
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "InventoryListPass.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ListFillFix.h"
 #include "WornConditionHook.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 
@@ -79,6 +80,7 @@ namespace InventoryInjectorImproved::ConsoleHook
 			        ", " + FeatureState("Faster container transfers", features && CollectEntriesFix::IsInstalled()) +
 			        ", " + FeatureState("Faster container refresh", features && ContainerListPass::IsInstalled()) +
 			        ", " + FeatureState("Faster vendor refresh", features && BarterListPass::IsInstalled()) +
+			        ", " + FeatureState("Faster inventory refresh", features && InventoryListPass::IsInstalled()) +
 			        ", " + FeatureState("Faster vendor purchases", features && ListFillFix::IsInstalled(ListFillFix::List::Vendor)) +
 			        ", " + FeatureState("Faster container opening", features && ListFillFix::IsInstalled(ListFillFix::List::Container)) +
 			        ", " + FeatureState("Faster inventory opening", features && ListFillFix::IsInstalled(ListFillFix::List::Inventory)) +

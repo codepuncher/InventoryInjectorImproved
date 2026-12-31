@@ -12,6 +12,7 @@
 #include "I4Hook.h"
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "InventoryListPass.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ItemCardPass.h"
 #include "ItemLogProbe.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ListFillFix.h"   // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
@@ -112,6 +113,7 @@ void OnDataLoaded()
 	InventoryInjectorImproved::CraftingListPass::Install();
 	InventoryInjectorImproved::ContainerListPass::Install();
 	InventoryInjectorImproved::BarterListPass::Install();
+	InventoryInjectorImproved::InventoryListPass::Install();
 	InventoryInjectorImproved::BarterChestUpdate::Install();
 	InventoryInjectorImproved::ItemLogProbe::Install();
 	InventoryInjectorImproved::MenuOpenProbe::Install();
