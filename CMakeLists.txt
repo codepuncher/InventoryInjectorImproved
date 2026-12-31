@@ -146,6 +146,7 @@ else()
         src/KeywordFill.cpp
         src/InvalidateListFix.cpp
         src/InvalidateMemo.cpp
+        src/InventoryListPass.cpp
         src/ItemCardPass.cpp
         src/PluginAPI.cpp
         src/ListFillFix.cpp
