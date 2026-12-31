@@ -3,11 +3,13 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: pr-checks-${{ github.ref }}
-  cancel-in-progress: true
+  group: pr-checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions: {}
 
@@ -15,12 +17,17 @@ env:
   # ilammy/msvc-dev-cmd and KyleMayes/install-llvm-action still run on node20;
   # this forces them onto node24 until they migrate.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  XWIN_VERSION: "0.9.0"
+  # xwin 0.9.0 can't find the x86_64 headers of the newest SDK (10.0.26100).
+  XWIN_SDK_VERSION: "10.0.22621"
+  XWIN_CRT_VERSION: "14.44.17.14"
 
 jobs:
   changes:
     runs-on: ubuntu-latest
 
     permissions:
+      contents: read
       pull-requests: read
 
     outputs:
@@ -31,6 +38,15 @@ jobs:
       cmake:  ${{ steps.filter.outputs.cmake }}
       commonlib: ${{ steps.filter.outputs.commonlib }}
       ci:     ${{ steps.filter.outputs.ci }}
+      vcpkg-linux-key: ${{ steps.vcpkg-linux-key.outputs.key }}
+      linux-caches-missing: >-
+        ${{
+          github.event_name == 'push' && (
+            steps.xwin.outputs.cache-hit != 'true' ||
+            steps.xwin-splat.outputs.cache-hit != 'true' ||
+            steps.vcpkg-linux.outputs.cache-hit != 'true'
+          )
+        }}
 
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -59,6 +75,44 @@ jobs:
             ci:
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compute vcpkg cache key
+        id: vcpkg-linux-key
+        env:
+          INPUTS_HASH: ${{ hashFiles('vcpkg.json', 'cmake/triplets/**', 'cmake/ports/**', 'cmake/toolchains/**', '.github/workflows/ci.yml') }}
+        run: |
+          VCPKG_COMMIT=$(git rev-parse HEAD:lib/vcpkg)
+          echo "key=vcpkg-linux-${VCPKG_COMMIT}-${INPUTS_HASH}" >> "${GITHUB_OUTPUT}"
+
+      - name: Look up xwin binary cache
+        id: xwin
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/xwin
+          key: xwin-${{ env.XWIN_VERSION }}
+          lookup-only: true
+
+      - name: Look up Windows SDK and CRT cache
+        id: xwin-splat
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.xwin
+          key: xwin-splat-${{ env.XWIN_VERSION }}-sdk-${{ env.XWIN_SDK_VERSION }}-crt-${{ env.XWIN_CRT_VERSION }}
+          lookup-only: true
+
+      - name: Look up vcpkg binary cache
+        id: vcpkg-linux
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: ${{ steps.vcpkg-linux-key.outputs.key }}
+          lookup-only: true
 
   clang-format:
     needs: [changes]
@@ -223,6 +277,7 @@ jobs:
       (needs.clang-format.result == 'success' || needs.clang-format.result == 'skipped') &&
       (
         github.event_name == 'workflow_dispatch' ||
+        needs.changes.outputs.linux-caches-missing == 'true' ||
         needs.changes.outputs.src == 'true' ||
         needs.changes.outputs.cmake == 'true' ||
         needs.changes.outputs.commonlib == 'true' ||
@@ -253,29 +308,31 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/xwin
-          key: xwin-0.9.0
+          key: xwin-${{ env.XWIN_VERSION }}
 
       - name: Install xwin
         if: steps.xwin-cache.outputs.cache-hit != 'true'
-        run: cargo install --locked --version 0.9.0 xwin
+        run: cargo install --locked --version "${XWIN_VERSION}" xwin
 
       - name: Restore Windows SDK and CRT cache
         id: xwin-splat-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.xwin
-          key: xwin-splat-0.9.0-sdk-10.0.22621-crt-14.44.17.14
+          key: xwin-splat-${{ env.XWIN_VERSION }}-sdk-${{ env.XWIN_SDK_VERSION }}-crt-${{ env.XWIN_CRT_VERSION }}
 
       - name: Fetch the Windows SDK and CRT
         if: steps.xwin-splat-cache.outputs.cache-hit != 'true'
-        # xwin 0.9.0 can't find the x86_64 headers of the newest SDK (10.0.26100).
-        run: xwin --accept-license --temp --sdk-version 10.0.22621 --crt-version 14.44.17.14 splat --output "${HOME}/.xwin"
+        run: >-
+          xwin --accept-license --temp --http-retry 5
+          --sdk-version "${XWIN_SDK_VERSION}" --crt-version "${XWIN_CRT_VERSION}"
+          splat --output "${HOME}/.xwin"
 
       - name: Restore vcpkg binary cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/vcpkg-cache
-          key: vcpkg-linux-${{ hashFiles('vcpkg.json', 'cmake/triplets/**', 'cmake/ports/**') }}
+          key: ${{ needs.changes.outputs.vcpkg-linux-key }}
           restore-keys: vcpkg-linux-
 
       - name: Configure and Build
