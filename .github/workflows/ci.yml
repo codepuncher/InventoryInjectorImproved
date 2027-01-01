@@ -20,6 +20,21 @@ env:
   # CommonLib's published clang-cl build needs Clang 22.1 exactly.
   # install-llvm-action doesn't list it yet, so the jobs set force-url.
   LLVM_VERSION: "22.1.8"
+  # Some of these are symlinks, so their targets need listing too.
+  LLVM_CACHE_PATHS: |
+    llvm/bin/clang
+    llvm/bin/clang-[0-9]*
+    llvm/bin/clang-cl
+    llvm/bin/clang-scan-deps
+    llvm/bin/lld
+    llvm/bin/lld-link
+    llvm/bin/llvm-ar
+    llvm/bin/llvm-lib
+    llvm/bin/llvm-mt
+    llvm/bin/llvm-nm
+    llvm/bin/llvm-ranlib
+    llvm/bin/llvm-rc
+    llvm/lib/clang/*/include
   XWIN_VERSION: "0.10.0"
   XWIN_MANIFEST_VERSION: "18"
   # xwin 0.10.0 can't download the newest SDK (10.0.28000).
@@ -46,6 +61,7 @@ jobs:
       linux-caches-missing: >-
         ${{
           github.event_name == 'push' && (
+            steps.llvm.outputs.cache-hit != 'true' ||
             steps.xwin.outputs.cache-hit != 'true' ||
             steps.xwin-splat.outputs.cache-hit != 'true' ||
             steps.vcpkg-linux.outputs.cache-hit != 'true'
@@ -93,6 +109,15 @@ jobs:
         run: |
           VCPKG_COMMIT=$(git rev-parse HEAD:lib/vcpkg)
           echo "key=vcpkg-linux-${VCPKG_COMMIT}-${INPUTS_HASH}" >> "${GITHUB_OUTPUT}"
+
+      - name: Look up LLVM cache
+        id: llvm
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.LLVM_CACHE_PATHS }}
+          key: llvm-linux-${{ env.LLVM_VERSION }}
+          lookup-only: true
 
       - name: Look up xwin binary cache
         id: xwin
@@ -301,12 +326,22 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Restore LLVM cache
+        id: llvm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.LLVM_CACHE_PATHS }}
+          key: llvm-linux-${{ env.LLVM_VERSION }}
+
       - name: Install LLVM
         uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
+        env:
+          # Ubuntu 24.04's xz unpacks on one core by default.
+          XZ_DEFAULTS: -T0
         with:
+          cached: ${{ steps.llvm-cache.outputs.cache-hit }}
           version: ${{ env.LLVM_VERSION }}
           force-url: https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ env.LLVM_VERSION }}/LLVM-${{ env.LLVM_VERSION }}-Linux-X64.tar.xz
-          directory: ${{ runner.temp }}/llvm
 
       - name: Install CMake and Ninja
         uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
