@@ -6,7 +6,8 @@
     "dependencies": [
         {
             "name": "spdlog",
-            "features": ["wchar"]
+            "default-features": false,
+            "features": ["tz-offset", "wchar"]
         },
         "directxtk",
         "rapidcsv"

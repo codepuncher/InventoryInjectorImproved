@@ -113,7 +113,7 @@ else()
         CACHE BOOL "" FORCE)
     set(COMMONLIB_PREBUILT
         OFF
-        CACHE BOOL "" FORCE)
+        CACHE BOOL "Link CommonLibSSE-NG's published build instead of compiling it")
 
     add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/lib/commonlibsse-ng" "${CMAKE_CURRENT_BINARY_DIR}/commonlibsse-ng"
                      EXCLUDE_FROM_ALL SYSTEM)
