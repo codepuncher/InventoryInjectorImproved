@@ -12,6 +12,7 @@
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InventoryListPass.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "ItemCardRequests.h"   // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ListFillFix.h"
 #include "WornConditionHook.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 
@@ -132,8 +133,9 @@ namespace InventoryInjectorImproved::ConsoleHook
 				CollectEntriesFix::SetVerify(true);
 				ListFillFix::SetVerify(true);
 				BarterChestUpdate::SetVerify(true);
+				ItemCardRequests::SetVerify(true);
 				logger::info("i5 verify on");
-				Print("I5: verify ON (InvalidateListData flags, worn-gear answers, container transfers, vendor, container and inventory lists and vendor list updates checked against vanilla -> InventoryInjectorImproved.log)");
+				Print("I5: verify ON (InvalidateListData flags, worn-gear answers, container transfers, vendor, container and inventory lists, vendor list updates and item details checked against vanilla -> InventoryInjectorImproved.log)");
 				return;
 			case Console::Action::kVerifyOff:
 				InvalidateListFix::SetVerify(false);
@@ -141,6 +143,7 @@ namespace InventoryInjectorImproved::ConsoleHook
 				CollectEntriesFix::SetVerify(false);
 				ListFillFix::SetVerify(false);
 				BarterChestUpdate::SetVerify(false);
+				ItemCardRequests::SetVerify(false);
 				logger::info("i5 verify off");
 				Print("I5: verify OFF (fast path)");
 				return;

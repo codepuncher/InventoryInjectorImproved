@@ -60,7 +60,8 @@ if(PLUGIN_TESTS_ONLY)
         test/InvalidateFingerprintTests.cpp
         test/SkyUIConfigTests.cpp
         test/WornConditionCacheTests.cpp
-        test/BarterRowDiffTests.cpp)
+        test/BarterRowDiffTests.cpp
+        test/ItemCardFieldsTests.cpp)
 
     target_include_directories(${PROJECT_NAME}Tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
@@ -147,7 +148,8 @@ else()
         src/InvalidateListFix.cpp
         src/InvalidateMemo.cpp
         src/InventoryListPass.cpp
-        src/ItemCardPass.cpp
+        src/ItemCardFields.cpp
+        src/ItemCardRequests.cpp
         src/PluginAPI.cpp
         src/ListFillFix.cpp
         src/WornConditionHook.cpp

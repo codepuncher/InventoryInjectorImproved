@@ -34,12 +34,15 @@ no game data and ships no SWFs, so it has no file conflicts.
   I5 reads the inventory once instead, so the list is ready sooner with large inventories.
 - **Only update changed rows on a purchase:** most of a vendor's stock sits in a hidden merchant chest, and Skyrim rebuilds the whole barter list after you buy anything from it.
   I5 lets the game update only the rows that changed, as it already does when you sell.
+- **Faster item details in lists:** SkyUI asks Skyrim for the full details of every item in the list, including a comparison with your worn gear that the list never shows.
+  I5 works out only the details the list uses, so the inventory, containers and vendor menus open faster.
+  The details of the item you highlight still come from the game.
 
 ## Requirements
 
 - [SKSE64](https://skse.silverlock.org/)
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) (SE/AE) or [VR Address Library for SKSEVR](https://www.nexusmods.com/skyrimspecialedition/mods/58101) (VR)
-- [SkyUI](https://www.nexusmods.com/skyrimspecialedition/mods/12604)
+- [SkyUI](https://www.nexusmods.com/skyrimspecialedition/mods/12604) v5 or v6
 - **[I4 - Inventory Interface Information Injector](https://www.nexusmods.com/skyrimspecialedition/mods/85702)**
 
 ## Installation
@@ -60,7 +63,7 @@ no game data and ships no SWFs, so it has no file conflicts.
 
 - Skyrim SE 1.5.97, AE 1.6.x, 1.7.x, and VR, through Address Library.
 - No ESP/ESL; no game records changed.
-- **No SkyUI file conflicts**: it does not replace any SWF and works with SkyUI's stock UI as well as UI patches and reskins.
+- **Supports SkyUI v5 and v6**, including UI patches and reskins, with no file conflicts: it does not replace any SWF.
 - Wraps I4's Scaleform hooks at runtime; compatible with I4 icon add-ons.
 
 **Known compatible mods:**

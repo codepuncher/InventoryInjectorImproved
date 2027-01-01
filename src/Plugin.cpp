@@ -13,9 +13,9 @@
 #include "InvalidateListFix.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InvalidateMemo.h"     // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "InventoryListPass.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
-#include "ItemCardPass.h"
-#include "ItemLogProbe.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
-#include "ListFillFix.h"   // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "ItemCardRequests.h"   // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "ItemLogProbe.h"       // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
+#include "ListFillFix.h"        // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "ListStepProbe.h"
 #include "MenuOpenProbe.h"  // NOLINT(readability-duplicate-include): clang-tidy 21 false positive on Linux clang-cl
 #include "PluginAPI.h"
@@ -98,7 +98,7 @@ public:
 		InventoryInjectorImproved::InvalidateListFix::Install(menu->uiMovie.get());
 		InventoryInjectorImproved::ListStepProbe::Install(menu->uiMovie.get());
 		InventoryInjectorImproved::InvalidateMemo::Install(menu->uiMovie.get());
-		InventoryInjectorImproved::ItemCardPass::Install(menu->uiMovie.get());
+		InventoryInjectorImproved::ItemCardRequests::Install(menu->uiMovie.get());
 		return RE::BSEventNotifyControl::kContinue;
 	}
 };
