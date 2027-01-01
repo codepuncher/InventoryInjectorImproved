@@ -17,10 +17,14 @@ env:
   # ilammy/msvc-dev-cmd and KyleMayes/install-llvm-action still run on node20;
   # this forces them onto node24 until they migrate.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-  XWIN_VERSION: "0.9.0"
-  # xwin 0.9.0 can't find the x86_64 headers of the newest SDK (10.0.26100).
-  XWIN_SDK_VERSION: "10.0.22621"
-  XWIN_CRT_VERSION: "14.44.17.14"
+  # CommonLib's published clang-cl build needs Clang 22.1 exactly.
+  # install-llvm-action doesn't list it yet, so the jobs set force-url.
+  LLVM_VERSION: "22.1.8"
+  XWIN_VERSION: "0.10.0"
+  XWIN_MANIFEST_VERSION: "18"
+  # xwin 0.10.0 can't download the newest SDK (10.0.28000).
+  XWIN_SDK_VERSION: "10.0.26100"
+  XWIN_CRT_VERSION: "14.52"
 
 jobs:
   changes:
@@ -102,7 +106,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.xwin
-          key: xwin-splat-${{ env.XWIN_VERSION }}-sdk-${{ env.XWIN_SDK_VERSION }}-crt-${{ env.XWIN_CRT_VERSION }}
+          key: xwin-splat-${{ env.XWIN_VERSION }}-manifest-${{ env.XWIN_MANIFEST_VERSION }}-sdk-${{ env.XWIN_SDK_VERSION }}-crt-${{ env.XWIN_CRT_VERSION }}
           lookup-only: true
 
       - name: Look up vcpkg binary cache
@@ -254,7 +258,7 @@ jobs:
         uses: lukka/run-cmake@5d55ea7949e25f69f0ecb516d8d572297e03a956 # v10.9
         with:
           configurePreset: release-windows
-          configurePresetAdditionalArgs: "['-DCOMMONLIB_PREBUILT=ON']"
+          configurePresetAdditionalArgs: "['-DCOMMONLIB_PREBUILT=${{ needs.changes.outputs.commonlib == 'true' && 'OFF' || 'ON' }}']"
           buildPreset: release-windows
         env:
           VCPKG_BINARY_SOURCES: "clear;files,C:\\vcpkg-cache,readwrite"
@@ -270,7 +274,7 @@ jobs:
 
   build-linux:
     needs: [changes, clang-format]
-    # LLVM 21's prebuilt lld-link needs libxml2.so.2, which Ubuntu 26.04 no longer has.
+    # LLVM's prebuilt lld-link needs libxml2.so.2, which Ubuntu 26.04 no longer has.
     runs-on: ubuntu-24.04
 
     if: >-
@@ -297,8 +301,8 @@ jobs:
       - name: Install LLVM
         uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
         with:
-          # The Windows STL requires Clang 19 or newer; Ubuntu's default Clang is too old.
-          version: "21"
+          version: ${{ env.LLVM_VERSION }}
+          force-url: https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ env.LLVM_VERSION }}/LLVM-${{ env.LLVM_VERSION }}-Linux-X64.tar.xz
           directory: ${{ runner.temp }}/llvm
 
       - name: Install CMake and Ninja
@@ -320,12 +324,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.xwin
-          key: xwin-splat-${{ env.XWIN_VERSION }}-sdk-${{ env.XWIN_SDK_VERSION }}-crt-${{ env.XWIN_CRT_VERSION }}
+          key: xwin-splat-${{ env.XWIN_VERSION }}-manifest-${{ env.XWIN_MANIFEST_VERSION }}-sdk-${{ env.XWIN_SDK_VERSION }}-crt-${{ env.XWIN_CRT_VERSION }}
 
       - name: Fetch the Windows SDK and CRT
         if: steps.xwin-splat-cache.outputs.cache-hit != 'true'
         run: >-
           xwin --accept-license --temp --http-retry 5
+          --manifest-version "${XWIN_MANIFEST_VERSION}"
           --sdk-version "${XWIN_SDK_VERSION}" --crt-version "${XWIN_CRT_VERSION}"
           splat --output "${HOME}/.xwin"
 
@@ -337,7 +342,11 @@ jobs:
           restore-keys: vcpkg-linux-
 
       - name: Configure and Build
-        run: ./scripts/build.sh
+        uses: lukka/run-cmake@5d55ea7949e25f69f0ecb516d8d572297e03a956 # v10.9
+        with:
+          configurePreset: release-linux
+          configurePresetAdditionalArgs: "['-DCOMMONLIB_PREBUILT=${{ needs.changes.outputs.commonlib == 'true' && 'OFF' || 'ON' }}']"
+          buildPreset: release-linux
         env:
           VCPKG_BINARY_SOURCES: "clear;files,${{ runner.temp }}/vcpkg-cache,readwrite"
 
@@ -371,9 +380,8 @@ jobs:
 
       - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
         with:
-          # clang-tidy skips system headers from LLVM 22, which the action doesn't list yet.
-          version: "22.1.8"
-          force-url: https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/LLVM-22.1.8-win64.exe
+          version: ${{ env.LLVM_VERSION }}
+          force-url: https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ env.LLVM_VERSION }}/LLVM-${{ env.LLVM_VERSION }}-win64.exe
 
       - name: Setup vcpkg
         uses: ./.github/actions/setup-vcpkg
