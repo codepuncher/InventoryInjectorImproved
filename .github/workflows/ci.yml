@@ -76,6 +76,9 @@ jobs:
               - 'lib/vcpkg'
             commonlib:
               - 'lib/commonlibsse-ng'
+              - 'lib/vcpkg'
+              - 'vcpkg.json'
+              - 'cmake/**'
             ci:
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
