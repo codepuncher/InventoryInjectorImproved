@@ -254,6 +254,7 @@ jobs:
         uses: lukka/run-cmake@5d55ea7949e25f69f0ecb516d8d572297e03a956 # v10.9
         with:
           configurePreset: release-windows
+          configurePresetAdditionalArgs: "['-DCOMMONLIB_PREBUILT=ON']"
           buildPreset: release-windows
         env:
           VCPKG_BINARY_SOURCES: "clear;files,C:\\vcpkg-cache,readwrite"
