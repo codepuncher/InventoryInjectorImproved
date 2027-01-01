@@ -370,8 +370,9 @@ jobs:
 
       - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
         with:
-          # The VS 2022 STL requires Clang 19 or newer (STL1000).
-          version: "21"
+          # clang-tidy skips system headers from LLVM 22, which the action doesn't list yet.
+          version: "22.1.8"
+          force-url: https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/LLVM-22.1.8-win64.exe
 
       - name: Setup vcpkg
         uses: ./.github/actions/setup-vcpkg
@@ -388,6 +389,16 @@ jobs:
       - name: Run clang-tidy
         shell: pwsh
         run: |
-          $FILES = Get-ChildItem -Path src -Include *.cpp -Recurse |
-            Select-Object -ExpandProperty FullName
-          clang-tidy.exe -p build/tidy --warnings-as-errors='*' $FILES
+          $FAILED = Get-ChildItem -Path src -Include *.cpp -Recurse |
+            ForEach-Object -ThrottleLimit ([Environment]::ProcessorCount) -Parallel {
+              $OUTPUT = clang-tidy.exe -p build/tidy --warnings-as-errors='*' $_.FullName 2>&1 | Out-String
+              $EXIT_CODE = $LASTEXITCODE
+              Write-Host "$($_.Name) (exit code $EXIT_CODE)`n$OUTPUT"
+              if ($EXIT_CODE -ne 0) {
+                $_.Name
+              }
+            }
+          if ($FAILED) {
+            Write-Host "clang-tidy failed on: $($FAILED -join ', ')"
+            exit 1
+          }

@@ -116,7 +116,7 @@ else()
         CACHE BOOL "" FORCE)
 
     add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/lib/commonlibsse-ng" "${CMAKE_CURRENT_BINARY_DIR}/commonlibsse-ng"
-                     EXCLUDE_FROM_ALL)
+                     EXCLUDE_FROM_ALL SYSTEM)
 
     include("${CMAKE_CURRENT_SOURCE_DIR}/lib/commonlibsse-ng/cmake/CommonLibSSE.cmake")
 
